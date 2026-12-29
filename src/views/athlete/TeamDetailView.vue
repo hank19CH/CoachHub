@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isoDate, parseIsoDate } from '@/utils/dates'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -39,7 +40,7 @@ async function loadData() {
       .select('*, workout:workouts(id, name, description, estimated_duration_min)')
       .eq('athlete_id', authStore.user.id)
       .eq('status', 'pending')
-      .gte('assigned_date', new Date().toISOString().split('T')[0])
+      .gte('assigned_date', isoDate(new Date()))
       .order('assigned_date', { ascending: true })
       .limit(5)
 
@@ -75,7 +76,7 @@ function getInitials(name: string) {
 }
 
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  return parseIsoDate(dateStr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 }
 </script>
 

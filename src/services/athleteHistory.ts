@@ -1,3 +1,4 @@
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 
 // ============================================
@@ -104,7 +105,7 @@ export const athleteHistoryService = {
       .from('readiness_logs')
       .select('subjective_score, sleep_quality, muscle_soreness, energy_level')
       .eq('athlete_id', athleteId)
-      .gte('log_date', twoWeeksAgo.toISOString().split('T')[0])
+      .gte('log_date', isoDate(twoWeeksAgo))
 
     // ============================================
     // Compute metrics

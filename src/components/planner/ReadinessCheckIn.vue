@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { readinessService } from '@/services/readiness'
@@ -72,7 +73,7 @@ async function handleSubmit() {
   try {
     const log = await readinessService.submitReadinessLog({
       athlete_id: authStore.user.id,
-      log_date: new Date().toISOString().split('T')[0],
+      log_date: isoDate(new Date()),
       subjective_score: form.value.subjective_score,
       sleep_quality: form.value.sleep_quality,
       sleep_hours: form.value.sleep_hours,

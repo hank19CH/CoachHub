@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseIsoDate } from '@/utils/dates'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -57,7 +58,7 @@ function getModelLabel(model: string | null) {
 
 function formatDate(dateStr: string | null) {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return parseIsoDate(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 </script>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { plansService } from '@/services/plans'
@@ -54,10 +55,10 @@ onMounted(async () => {
 
   // Default dates
   const today = new Date()
-  form.value.start_date = today.toISOString().split('T')[0]
+  form.value.start_date = isoDate(today)
   const end = new Date(today)
   end.setDate(end.getDate() + 84) // 12 weeks default
-  form.value.end_date = end.toISOString().split('T')[0]
+  form.value.end_date = isoDate(end)
 })
 
 function toggleAthlete(id: string) {

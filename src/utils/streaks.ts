@@ -1,3 +1,4 @@
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { UserStreak } from '@/types/database'
 
@@ -9,7 +10,7 @@ export async function updateStreak(userId: string) {
       .eq('user_id', userId)
       .maybeSingle()) as { data: UserStreak | null; error: any }
 
-    const today = new Date().toISOString().split('T')[0] as string
+    const today = isoDate(new Date())
 
     if (!streak) {
       await (supabase.from('user_streaks') as any).insert({

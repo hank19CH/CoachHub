@@ -2,6 +2,7 @@
  * onboarding.ts — Supabase access for the onboarding flow (Sprint 14.5).
  * Components call these; no queries in the onboarding views themselves.
  */
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import { plansService } from '@/services/plans'
 import { applyTemplate, listWeekTemplates } from '@/services/blockModeler'
@@ -57,7 +58,7 @@ export async function startPlanFromTemplate(coachId: string, slug: string): Prom
 
   const start = new Date()
   const end = new Date(start.getTime() + template.weeks * 7 * 24 * 60 * 60 * 1000)
-  const iso = (d: Date) => d.toISOString().slice(0, 10)
+  const iso = isoDate
 
   const plan = await plansService.createPlan({
     coach_id: coachId,

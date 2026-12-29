@@ -112,7 +112,7 @@ export function exerciseRowsFromSession(workoutId: string, sessionData: unknown)
       duration_seconds: int(ex.duration_seconds),
       rest_seconds: int(ex.rest_seconds),
       intensity_percent: num(ex.load_percent) ?? num(ex.intensity_percent),
-      target_time_seconds: int(ex.target_time_seconds),
+      target_time_seconds: num(ex.target_time_seconds),
       rpe: num(ex.rpe),
       tempo: str(ex.tempo),
       category: str(ex.category),

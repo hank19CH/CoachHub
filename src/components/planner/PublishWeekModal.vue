@@ -3,13 +3,13 @@ import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { usePlansStore } from '@/stores/plans'
 import { plansService } from '@/services/plans'
-import { planPublishService } from '@/services/planPublish'
+import { planPublishService, type PublishResult } from '@/services/planPublish'
 
 const authStore = useAuthStore()
 const plansStore = usePlansStore()
 
 const emit = defineEmits<{
-  (e: 'published', result: { workoutsCreated: number; assignmentsCreated: number }): void
+  (e: 'published', result: PublishResult): void
   (e: 'close'): void
 }>()
 
@@ -99,14 +99,11 @@ async function handlePublish() {
     })
 
     // Nothing delivered → stay open and say why (this used to fail silently)
-    if (result.assignmentsCreated === 0) {
+    if (result.assignmentsCreated + result.assignmentsUpdated === 0) {
       publishError.value = result.errors[0] ?? 'Nothing was published.'
       return
     }
-    emit('published', {
-      workoutsCreated: result.workoutsCreated,
-      assignmentsCreated: result.assignmentsCreated,
-    })
+    emit('published', result)
   } catch (e) {
     console.error('Error publishing:', e)
     publishError.value = e instanceof Error ? e.message : 'Publishing failed'

@@ -294,7 +294,7 @@ Individual exercises within a workout.
 | intensity_percent | `numeric` | YES | — | % of 1RM |
 | intensity_prescription | `text` | YES | — | e.g. "moderate", "75% 1RM" |
 | intensity_value | `numeric` | YES | — | |
-| target_time_seconds | `integer` | YES | — | |
+| target_time_seconds | `numeric` | YES | — | Hundredths allowed |
 | rest_seconds | `integer` | YES | — | |
 | tempo | `text` | YES | — | e.g. "3-1-2-0" |
 | superset_group | `integer` | YES | — | Group exercises together |
@@ -593,8 +593,10 @@ Coach assigns a workout to an athlete for a specific date.
 | plan_id | `uuid` | YES | — | FK → plans |
 | block_week_id | `uuid` | YES | — | FK → block_weeks |
 | created_at | `timestamptz` | YES | `now()` | |
+| plan_session_id | `uuid` | YES | — | FK → plan_sessions (SET NULL); republishing updates instead of duplicating |
+| plan_date | `date` | YES | — | Day the plan set; the athlete can move assigned_date |
 
-**Indexes:** `idx_assignments_athlete_date`, `idx_assignments_status`, `idx_workout_assignments_plan_id`
+**Indexes:** `idx_assignments_athlete_date`, `idx_assignments_status`, `idx_workout_assignments_plan_id`, unique `uq_assignment_athlete_plan_session(athlete_id, plan_session_id)`
 
 ---
 
@@ -632,11 +634,12 @@ Per-exercise results within a completion.
 | sets_completed | `integer` | YES | — | |
 | reps_completed | `text` | YES | — | |
 | weight_used_kg | `numeric` | YES | — | |
-| duration_seconds | `integer` | YES | — | |
+| duration_seconds | `numeric` | YES | — | Best time when reps are timed |
 | distance_meters | `numeric` | YES | — | |
 | rpe | `numeric` | YES | — | |
 | is_pb | `boolean` | YES | `false` | |
 | notes | `text` | YES | — | |
+| set_results | `jsonb` | NO | `'[]'` | One entry per rep/set: `{set, rep?, seconds?, reps?, weight_kg?}` |
 
 **Indexes:** `idx_exercise_results_completion`
 

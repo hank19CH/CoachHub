@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { Assignment } from '@/services/assignments'
+import { describePrescription } from '@/utils/setResults'
+import type { Assignment, Exercise } from '@/services/assignments'
 import { computed } from 'vue'
+import MoveSession from '@/components/athlete/MoveSession.vue'
 
 const props = defineProps<{
   assignment: Assignment
@@ -9,6 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'view-details': []
   'start-workout': []
+  moved: []
 }>()
 
 const statusConfig = computed(() => {
@@ -22,28 +25,23 @@ const statusConfig = computed(() => {
   }
 })
 
+// Section headers ("Warm-up") are stored as exercises but aren't one
+const exercises = computed(() => props.assignment.exercises?.filter(e => !e.is_section_header) ?? [])
+
 const exerciseCount = computed(() => {
-  return props.assignment.exercises?.length || 0
+  return exercises.value.length
 })
 
 const exercisePreview = computed(() => {
-  return props.assignment.exercises?.slice(0, 3) || []
+  return exercises.value.slice(0, 3)
 })
 
 const hasMoreExercises = computed(() => {
   return exerciseCount.value > 3
 })
 
-function formatExerciseDetails(exercise: any): string {
-  const parts = []
-  if (exercise.sets) parts.push(`${exercise.sets} sets`)
-  if (exercise.reps) parts.push(`${exercise.reps} reps`)
-  if (exercise.weight_kg) parts.push(`${exercise.weight_kg}kg`)
-  if (exercise.duration_seconds) {
-    const mins = Math.floor(exercise.duration_seconds / 60)
-    parts.push(`${mins} min`)
-  }
-  return parts.join(' \u00d7 ') || 'Details in workout'
+function formatExerciseDetails(exercise: Exercise): string {
+  return describePrescription(exercise) || 'Details in workout'
 }
 </script>
 
@@ -157,5 +155,6 @@ function formatExerciseDetails(exercise: any): string {
         Start Workout
       </button>
     </div>
+    <MoveSession v-if="assignment.status === 'pending'" class="mt-3" :assignment="assignment" @moved="emit('moved')" />
   </div>
 </template>

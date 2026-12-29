@@ -1,3 +1,4 @@
+import { isoDate, parseIsoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 
 // ============================================
@@ -271,7 +272,7 @@ export async function assignProgramToGroup(
   }
 
   // 4. Create workout_assignment records for each workout x each member
-  const start = new Date(startDate)
+  const start = parseIsoDate(startDate)
   const assignments: any[] = []
 
   for (const workout of workouts) {
@@ -280,7 +281,7 @@ export async function assignProgramToGroup(
 
     const assignedDate = new Date(start)
     assignedDate.setDate(assignedDate.getDate() + dayOffset)
-    const dateStr = assignedDate.toISOString().split('T')[0]
+    const dateStr = isoDate(assignedDate)
 
     for (const member of members) {
       assignments.push({

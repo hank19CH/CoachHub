@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, computed, watch } from 'vue'
 import { workoutsService } from '@/services/workouts'
 import { athletesService } from '@/services/athletes'
@@ -192,7 +193,7 @@ const formData = ref({
 
 // Computed
 const todayDate = computed(() => {
-  return new Date().toISOString().split('T')[0]
+  return isoDate(new Date())
 })
 
 const availableAthletes = computed(() => {
@@ -210,7 +211,7 @@ const isFormValid = computed(() => {
 function getTomorrowDate(): string {
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
-  return tomorrow.toISOString().split('T')[0] as string
+  return isoDate(tomorrow)
 }
 
 function getAthleteName(athleteId: string): string {

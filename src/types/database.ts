@@ -616,6 +616,8 @@ export interface Database {
           status: AssignmentStatus
           notes: string | null
           created_at: string
+          plan_session_id: string | null
+          plan_date: string | null
         }
         Insert: {
           id?: string
@@ -626,6 +628,8 @@ export interface Database {
           status?: AssignmentStatus
           notes?: string | null
           created_at?: string
+          plan_session_id?: string | null
+          plan_date?: string | null
         }
         Update: {
           assigned_date?: string
@@ -689,6 +693,7 @@ export interface Database {
           distance_meters: number | null
           rpe: number | null
           is_pb: boolean
+          set_results: Json
           notes: string | null
         }
         Insert: {
@@ -702,6 +707,7 @@ export interface Database {
           distance_meters?: number | null
           rpe?: number | null
           is_pb?: boolean
+          set_results?: Json
           notes?: string | null
         }
         Update: {
@@ -712,6 +718,7 @@ export interface Database {
           distance_meters?: number | null
           rpe?: number | null
           is_pb?: boolean
+          set_results?: Json
           notes?: string | null
         }
       }

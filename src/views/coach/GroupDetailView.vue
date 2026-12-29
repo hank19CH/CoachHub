@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -30,7 +31,7 @@ const addingMembers = ref(false)
 const showAssignProgram = ref(false)
 const programs = ref<any[]>([])
 const selectedProgramId = ref('')
-const assignStartDate = ref(new Date().toISOString().split('T')[0])
+const assignStartDate = ref(isoDate(new Date()))
 const assigning = ref(false)
 const assignResult = ref<any>(null)
 
@@ -105,7 +106,7 @@ async function openAssignProgramModal() {
   programs.value = data || []
   selectedProgramId.value = ''
   assignResult.value = null
-  assignStartDate.value = new Date().toISOString().split('T')[0]
+  assignStartDate.value = isoDate(new Date())
   showAssignProgram.value = true
 }
 
