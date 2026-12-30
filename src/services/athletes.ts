@@ -44,9 +44,17 @@ export async function fetchCoachAthletes(coachId: string): Promise<AthleteWithPr
     throw error
   }
 
+  // The streak row already holds the day of each athlete's last finished session
+  const { data: streaks, error: streakError } = await supabase
+    .from('user_streaks')
+    .select('user_id, last_workout_date')
+    .in('user_id', data.map((r: any) => r.athlete_id))
+  if (streakError) console.error('Error fetching last workout dates:', streakError)
+  const lastDates = new Map((streaks ?? []).map((s: any) => [s.user_id, s.last_workout_date]))
+
   const athletesWithProfile = data.map((relation: any) => ({
     ...relation,
-    last_workout_date: null,
+    last_workout_date: lastDates.get(relation.athlete_id) ?? null,
   }))
 
   return athletesWithProfile as AthleteWithProfile[]

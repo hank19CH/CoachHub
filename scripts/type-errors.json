@@ -1,0 +1,19 @@
+{
+  "src/components/planner/AiAssistPanel.vue": 5,
+  "src/components/planner/CellEditPopover.vue": 3,
+  "src/components/planner/ImportClassificationPreview.vue": 2,
+  "src/components/planner/PublishWeekModal.vue": 1,
+  "src/services/adaptive.ts": 2,
+  "src/services/aiImport.ts": 24,
+  "src/services/athleteHistory.ts": 1,
+  "src/services/coachAbbreviations.ts": 2,
+  "src/services/featureExtraction.ts": 15,
+  "src/services/fingerprintMatcher.ts": 7,
+  "src/services/importFileParser.ts": 49,
+  "src/services/progressionEngine.ts": 54,
+  "src/services/spreadsheetExtractor.ts": 30,
+  "src/stores/plans.ts": 9,
+  "src/views/coach/PhilosophyInsightsView.vue": 6,
+  "src/views/coach/SmartImportView.vue": 30,
+  "src/views/coach/WorkoutBuilderView.vue": 4
+}

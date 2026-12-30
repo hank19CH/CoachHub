@@ -464,7 +464,7 @@ async function loadWorkout() {
     // Load session-level metadata from workout
     if (data) {
       sessionType.value = (data as any).session_type || ''
-      sessionFocus.value = (data as any).session_focus || ''
+      sessionFocus.value = (data as any).session_focus?.[0] ?? '' // a list in the database, one choice here
       targetRpe.value = (data as any).target_rpe || null
     }
   } catch (e) {
@@ -472,6 +472,30 @@ async function loadWorkout() {
     router.push('/coach/workouts')
   } finally {
     loading.value = false
+  }
+}
+
+const title = computed({
+  get: () => (isSessionMode.value ? sessionName.value : workout.value?.name) ?? '',
+  set: v => {
+    if (isSessionMode.value) sessionName.value = v
+    else if (workout.value) workout.value.name = v
+  },
+})
+
+async function saveTitle() {
+  title.value = title.value.trim() || (isSessionMode.value ? 'Session' : 'New Workout')
+  try {
+    if (isSessionMode.value) {
+      await saveSessionData()
+    } else {
+      const { error } = await (supabase.from('workouts') as any).update({ name: title.value }).eq('id', workoutId.value)
+      if (error) throw error
+    }
+    showToast('Name saved')
+  } catch (e) {
+    console.error('Error saving name:', e)
+    showToast('The name was not saved. Try again.', 'error')
   }
 }
 
@@ -483,7 +507,7 @@ async function saveSessionMeta() {
       .from('workouts') as any)
       .update({
         session_type: sessionType.value || null,
-        session_focus: sessionFocus.value || null,
+        session_focus: sessionFocus.value ? [sessionFocus.value] : [],
         target_rpe: targetRpe.value || null,
       })
       .eq('id', workoutId.value)) as { error: any }
@@ -618,6 +642,11 @@ async function saveExercise() {
 
   if (exerciseForm.value.video_url?.trim() && !normalizeVideoUrl(exerciseForm.value.video_url)) {
     errorMessage.value = "That video link can't be read. Paste the full address, starting with https://."
+    return
+  }
+
+  if (exerciseForm.value.superset_group && !supersetGroup(exerciseForm.value.superset_group)) {
+    errorMessage.value = 'Use one letter for a superset, such as A.'
     return
   }
 
@@ -897,12 +926,14 @@ const exerciseCount = computed(() =>
           </svg>
         </button>
         <div class="flex-1 min-w-0">
-          <h1 v-if="isSessionMode" class="font-display text-lg font-bold text-gray-900 truncate">
-            {{ sessionName || 'Session' }}
-          </h1>
-          <h1 v-else class="font-display text-lg font-bold text-gray-900 truncate">
-            {{ workout?.name || 'Workout' }}
-          </h1>
+          <input
+            v-model="title"
+            type="text"
+            maxlength="120"
+            aria-label="Name"
+            class="w-full -ml-2 px-2 py-0.5 rounded-lg border border-transparent hover:border-gray-300 focus:border-summit-500 focus:outline-none font-display text-lg font-bold text-gray-900 truncate"
+            @change="saveTitle"
+          />
           <p class="text-sm text-gray-500">{{ exerciseCount }} exercise{{ exerciseCount !== 1 ? 's' : '' }}</p>
         </div>
         <!-- Preview button -->
@@ -1238,7 +1269,6 @@ const exerciseCount = computed(() =>
 
         <!-- Form -->
         <div class="p-4 space-y-4">
-          <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{{ errorMessage }}</div>
 
           <div>
             <label class="label">Exercise Name *</label>
@@ -1318,7 +1348,8 @@ const exerciseCount = computed(() =>
             </div>
           </details>
 
-          <!-- Save button -->
+          <!-- Save button, with any problem beside it -->
+          <p v-if="errorMessage" role="alert" class="p-3 bg-red-50 rounded-xl text-red-700 text-sm">{{ errorMessage }}</p>
           <div class="flex gap-3 pt-2">
             <button
               @click="saveExercise"
@@ -1415,11 +1446,6 @@ const exerciseCount = computed(() =>
 
         <!-- Content - scrollable -->
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
-          <!-- Error message -->
-          <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-            {{ errorMessage }}
-          </div>
-
           <!-- Exercise name -->
           <div>
             <label class="label">Exercise Name *</label>
@@ -1592,10 +1618,11 @@ const exerciseCount = computed(() =>
                 <input
                   v-model="exerciseForm.superset_group"
                   type="text"
-                  placeholder="e.g., A, B, or a custom name"
+                  placeholder="A"
+                  maxlength="3"
                   class="input"
                 />
-                <p class="helper-text">Exercises with the same group letter are performed as a superset</p>
+                <p class="helper-text">Give exercises done back to back the same letter</p>
               </div>
             </div>
           </div>
@@ -1632,6 +1659,7 @@ const exerciseCount = computed(() =>
 
         <!-- Footer -->
         <div class="p-4 border-t border-feed-border flex-shrink-0 space-y-2">
+          <p v-if="errorMessage" role="alert" class="p-3 bg-red-50 rounded-xl text-red-700 text-sm">{{ errorMessage }}</p>
           <button
             @click="saveExercise"
             :disabled="!exerciseForm.name || saving"

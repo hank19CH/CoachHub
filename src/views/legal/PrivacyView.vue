@@ -22,6 +22,7 @@ const sections = [
   ] },
   { heading: 'On your device', text: [
     'We keep you signed in and save a session in progress on your phone, so a lost signal does not lose your results. We do not use advertising cookies.',
+    'When something in the app fails, we record what failed and on which page. We do not record who you are, and email addresses and account numbers are removed first.',
   ] },
   { heading: 'Your choices', text: [
     'You can change your profile, delete your posts, leave a coach and delete your account in the app. Deleting your account from Settings removes your profile, results, check-ins, posts, comments and conversations straight away. Copies in backups are removed as those backups expire.',

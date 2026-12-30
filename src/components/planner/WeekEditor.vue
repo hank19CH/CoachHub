@@ -262,7 +262,7 @@ function getSessionTypeStyle(type: string) {
       </div>
 
       <!-- Mobile: Stacked day cards -->
-      <div class="space-y-2 md:hidden">
+      <div class="space-y-2 2xl:hidden">
         <div
           v-for="day in days"
           :key="'m-' + day.index"
@@ -318,7 +318,7 @@ function getSessionTypeStyle(type: string) {
       </div>
 
       <!-- Desktop: 7-column day grid -->
-      <div class="hidden md:grid md:grid-cols-7 gap-2">
+      <div class="hidden 2xl:grid 2xl:grid-cols-7 gap-2">
       <div
         v-for="day in days"
         :key="day.index"

@@ -1,0 +1,26 @@
+# Runs on every pull request and on main: unit tests, type check (no new errors), production build.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The build only needs these to exist; nothing here talks to the live project
+      VITE_SUPABASE_URL: http://localhost:54321
+      VITE_SUPABASE_ANON_KEY: not-a-real-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # node_modules is in the repository with files for another system, so install fresh
+      - run: npm ci
+      - run: npm test
+      - run: node scripts/type-check.mjs
+      - run: npm run build-only
