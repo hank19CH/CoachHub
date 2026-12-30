@@ -39,6 +39,19 @@ export interface PublishResult {
 }
 
 export const planPublishService = {
+  /** Everyone this plan has been sent to, with the load each had last. */
+  async lastLoads(planId: string): Promise<Map<string, number>> {
+    const { data, error } = (await (supabase.from('workout_assignments') as any)
+      .select('athlete_id, load_modifier')
+      .eq('plan_id', planId)
+      .order('assigned_date', { ascending: false })
+      .limit(1000)) as { data: { athlete_id: string; load_modifier: number | null }[] | null; error: any }
+    if (error) throw error
+    const loads = new Map<string, number>()
+    for (const a of data ?? []) if (!loads.has(a.athlete_id)) loads.set(a.athlete_id, Number(a.load_modifier ?? 1))
+    return loads
+  },
+
   /**
    * Bulk publish a week: creates workout_assignments for all sessions in the week
    * for all specified athletes (or group members).
@@ -83,7 +96,7 @@ export const planPublishService = {
 
       // 2. The week's sessions live in plan_sessions (Block Modeler, week editor, Smart Import).
       //    Each one is delivered as a workout: its linked workout_id, or a snapshot built from
-      //    session_data. Dates match the Planner: start + weekOffset × 7 + day_of_week (0 = Mon).
+      //    session_data. Dates match the Planner: Monday of the start week + weekOffset × 7 + day_of_week (0 = Mon).
       const [{ data: planRow, error: pErr }, { data: sessionRows, error: sErr }] = await Promise.all([
         supabase.from('plans')
           .select('start_date, training_blocks(id, order_index, block_weeks(id, week_number))')
@@ -235,6 +248,7 @@ export const planPublishService = {
             entity_type: 'plan',
             entity_id: options.planId,
             title: 'New workouts assigned',
+            action_url: '/athlete/dashboard',
             message: `Your coach has published ${weekWorkouts.length} session${weekWorkouts.length !== 1 ? 's' : ''} for you this week.`,
           })
         } catch (e) {

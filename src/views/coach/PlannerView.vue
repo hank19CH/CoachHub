@@ -216,7 +216,7 @@ function goBackToList() {
               : 'text-gray-400 border-transparent hover:text-gray-600'
           ]"
         >
-          {{ tab === 'plan' ? 'Plan' : tab === 'week' ? 'Week' : 'Session' }}
+          {{ tab === 'plan' ? 'Plan' : tab === 'week' ? 'Week' : 'Block' }}
         </button>
       </div>
     </div>

@@ -2,7 +2,7 @@
  * onboarding.ts — Supabase access for the onboarding flow (Sprint 14.5).
  * Components call these; no queries in the onboarding views themselves.
  */
-import { isoDate } from '@/utils/dates'
+import { addDays, nextMonday } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import { plansService } from '@/services/plans'
 import { applyTemplate, listWeekTemplates } from '@/services/blockModeler'
@@ -56,15 +56,13 @@ export async function startPlanFromTemplate(coachId: string, slug: string): Prom
   const template = (await listWeekTemplates()).find(t => t.slug === slug)
   if (!template) throw new Error('Template not found')
 
-  const start = new Date()
-  const end = new Date(start.getTime() + template.weeks * 7 * 24 * 60 * 60 * 1000)
-  const iso = isoDate
+  const start = nextMonday(new Date())
 
   const plan = await plansService.createPlan({
     coach_id: coachId,
     name: template.name,
-    start_date: iso(start),
-    end_date: iso(end),
+    start_date: start,
+    end_date: addDays(start, template.weeks * 7 - 1),
     status: 'draft',
     plan_type: 'block_plan',
   })

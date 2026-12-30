@@ -4,6 +4,8 @@
  * and the parent decides when the exercise counts as logged. Mount with :key="exercise.id".
  */
 import { computed, reactive, ref } from 'vue'
+import ExerciseVideo from './ExerciseVideo.vue'
+import { supersetLetter } from '../../../supabase/functions/_shared/planDelivery'
 import type { Exercise } from '@/services/assignments'
 import type { ExerciseDraft } from '@/utils/workoutDraft'
 import { describePrescription, formatSeconds, logMode, parseSeconds, type SetResult } from '@/utils/setResults'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
   change: [draft: ExerciseDraft]
 }>()
 
+const superset = supersetLetter(props.exercise.superset_group)
 const mode = logMode(props.exercise)
 const local = reactive<ExerciseDraft>(JSON.parse(JSON.stringify(props.draft)))
 
@@ -100,9 +103,11 @@ const inputClass =
       </div>
       <p class="mt-1 text-gray-700">
         {{ describePrescription(exercise) }}
-        <span v-if="exercise.rpe"> · RPE {{ exercise.rpe }}</span>
         <span v-if="exercise.rest_seconds"> · {{ formatSeconds(exercise.rest_seconds) }} rest</span>
       </p>
+      <p v-if="superset" class="mt-1 text-sm font-medium text-summit-700">Superset {{ superset }}: alternate with the other {{ superset }} exercises.</p>
+      <p v-if="exercise.description" class="mt-3 text-sm text-gray-700 whitespace-pre-line break-words">{{ exercise.description }}</p>
+      <ExerciseVideo class="mt-3" :url="exercise.video_url" :exercise-name="exercise.name" />
       <p v-if="exercise.notes" class="mt-3 p-3 bg-blue-50 rounded-lg text-sm text-blue-900 break-words">
         <strong>Coach's note:</strong> {{ exercise.notes }}
       </p>

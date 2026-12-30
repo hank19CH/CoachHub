@@ -20,6 +20,12 @@ export interface Prescription {
   distance_meters?: number | null
   weight_kg?: number | null
   duration_seconds?: number | null
+  intensity_percent?: number | null
+  /** Free text from the coach: "70-80%", "zone 2", "race pace" */
+  intensity_prescription?: string | null
+  target_time_seconds?: number | null
+  tempo?: string | null
+  rpe?: number | null
 }
 
 const MAX_ROWS = 40
@@ -113,9 +119,33 @@ export function describeRows(rows: SetResult[] | null | undefined): string[] {
   })
 }
 
-/** What the coach asked for, in one line: "2 × 3 × 20m", "3 × 10 @ 40 kg", "2 × 30s". */
+/** The coach's per-athlete load setting (0.85 = 85%) applied to what was prescribed. */
+export function scaleLoad<T extends Prescription>(p: T, modifier: number | null | undefined): T {
+  if (!modifier || Number(modifier) === 1) return p
+  const m = Number(modifier)
+  return {
+    ...p,
+    weight_kg: p.weight_kg ? Math.round(p.weight_kg * m * 2) / 2 : p.weight_kg, // nearest 0.5 kg
+    intensity_percent: p.intensity_percent ? Math.round(p.intensity_percent * m) : p.intensity_percent,
+  }
+}
+
+/** What the coach asked for, in one line: "2 × 3 × 20m", "5 × 5 @ 80% · tempo 3-1-1", "2 × 30s · RPE 7". */
 export function describePrescription(p: Prescription): string {
   const parts = [p.sets, p.reps, p.distance_meters && `${p.distance_meters}m`, formatSeconds(p.duration_seconds)]
-  const line = parts.filter(Boolean).join(' × ')
-  return p.weight_kg ? `${line} @ ${p.weight_kg} kg` : line
+  const load = [p.weight_kg && `${p.weight_kg} kg`, p.intensity_percent && `${p.intensity_percent}%`].filter(Boolean).join(', ')
+  return [
+    [parts.filter(Boolean).join(' × '), load && `@ ${load}`].filter(Boolean).join(' '),
+    p.intensity_prescription,
+    p.target_time_seconds && `target ${formatSeconds(p.target_time_seconds)}`,
+    p.tempo && `tempo ${p.tempo}`,
+    p.rpe && `RPE ${p.rpe}`,
+  ].filter(Boolean).join(' · ')
+}
+
+export function formatPbValue(pbType: 'weight' | 'reps' | 'time' | 'distance', value: number): string {
+  if (pbType === 'weight') return `${value} kg`
+  if (pbType === 'reps') return `${value} reps`
+  if (pbType === 'distance') return `${value} m`
+  return formatSeconds(value)
 }

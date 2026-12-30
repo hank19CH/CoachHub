@@ -2,7 +2,7 @@ import { addDays, isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 import { updateStreak } from '@/utils/streaks'
-import { beats, formatSeconds, pbCandidate, type SetResult } from '@/utils/setResults'
+import { beats, formatPbValue, pbCandidate, scaleLoad, type SetResult } from '@/utils/setResults'
 
 type WorkoutAssignment = Database['public']['Tables']['workout_assignments']['Row']
 type WorkoutAssignmentInsert = Database['public']['Tables']['workout_assignments']['Insert']
@@ -48,6 +48,12 @@ export interface Exercise {
   rest_seconds: number | null
   notes: string | null
   category?: string | null
+  description?: string | null
+  video_url?: string | null
+  intensity_prescription?: string | null
+  target_time_seconds?: number | null
+  tempo?: string | null
+  superset_group?: number | null
   is_section_header?: boolean
 }
 
@@ -106,7 +112,6 @@ export async function completeWorkout(
           athlete_id: athleteId,
           completed_at: new Date().toISOString(),
           duration_minutes: completionData.durationMinutes,
-          athlete_notes: completionData.athleteNotes,
           overall_rpe: completionData.overallRpe,
           has_pb: results.some(r => r.is_pb),
           caption: null,
@@ -117,6 +122,16 @@ export async function completeWorkout(
         .single()
       if (completionError) throw completionError
       completionId = completion.id as string
+    }
+
+    // The note goes in session_feedback, which only the athlete and their coaches can read.
+    // workout_completions can be read by everyone who sees the session shared in a post.
+    if (completionData.athleteNotes) {
+      const { error: noteError } = await (supabase.from('session_feedback') as any).upsert(
+        { completion_id: completionId, session_rpe: completionData.overallRpe, notes: completionData.athleteNotes },
+        { onConflict: 'completion_id' },
+      )
+      if (noteError) throw noteError
     }
 
     // 2. Exercise results (one insert, so they save together or not at all)
@@ -233,13 +248,6 @@ async function savePersonalBests(
       await notifyPersonalBest(athleteId, best.exercise_name, best.pb_type, best.value)
     }
   }
-}
-
-function formatPbValue(pbType: 'weight' | 'reps' | 'time' | 'distance', value: number): string {
-  if (pbType === 'weight') return `${value} kg`
-  if (pbType === 'reps') return `${value} reps`
-  if (pbType === 'distance') return `${value} m`
-  return formatSeconds(value)
 }
 
 /**
@@ -441,6 +449,7 @@ export const assignmentsService = {
         status,
         notes,
         created_at,
+        load_modifier,
         workout:workouts (
           id,
           name,
@@ -480,7 +489,7 @@ export const assignmentsService = {
 
         return {
           ...assignment,
-          exercises: exercises || []
+          exercises: (exercises || []).map((e: any) => scaleLoad(e, assignment.load_modifier))
         }
       })
     )
@@ -503,6 +512,7 @@ export const assignmentsService = {
         status,
         notes,
         created_at,
+        load_modifier,
         workout:workouts (
           id,
           name,
@@ -531,7 +541,7 @@ export const assignmentsService = {
       .order('order_index', { ascending: true })
     if (exercisesError) throw new Error('Could not load the exercises. Check your connection and try again.')
 
-    return { ...(data as any), exercises: exercises || [] } as Assignment
+    return { ...(data as any), exercises: (exercises || []).map((e: any) => scaleLoad(e, (data as any).load_modifier)) } as Assignment
   },
 
   /**

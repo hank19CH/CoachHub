@@ -300,7 +300,7 @@ const btnFocus = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-amb
           </div>
 
           <!-- Mobile order (<lg): controls → chart → levers → weeks -->
-          <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+          <div v-else class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
             <div class="contents lg:flex lg:flex-col lg:gap-5 min-w-0">
               <ShapePicker
                 data-tour="bm-shape"

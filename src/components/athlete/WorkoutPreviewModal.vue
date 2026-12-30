@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { describePrescription } from '@/utils/setResults'
+import ExerciseVideo from './ExerciseVideo.vue'
 import type { Assignment, Exercise } from '@/services/assignments'
 
 const props = defineProps<{
@@ -12,6 +13,13 @@ const emit = defineEmits<{
   close: []
   'start-workout': []
 }>()
+
+// Section headers ("Warm-up") are stored as exercises but aren't numbered or counted
+const rows = computed(() => {
+  let n = 0
+  return (props.assignment?.exercises ?? []).map(exercise => ({ exercise, number: exercise.is_section_header ? null : ++n }))
+})
+const headerCount = computed(() => rows.value.filter(r => r.number === null).length)
 
 function formatExerciseDetails(exercise: Exercise): string {
   return describePrescription(exercise) || 'Details in workout'
@@ -93,7 +101,7 @@ onUnmounted(() => {
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
-                {{ assignment.exercises?.length || 0 }} exercises
+                {{ rows.length - headerCount }} exercises
               </span>
             </div>
 
@@ -112,27 +120,28 @@ onUnmounted(() => {
             <!-- Exercises -->
             <div>
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">
-                Exercises ({{ assignment.exercises?.length || 0 }})
+                Exercises ({{ rows.length - headerCount }})
               </h3>
               <div class="space-y-4">
-                <div
-                  v-for="(exercise, index) in assignment.exercises"
-                  :key="exercise.id"
-                  class="bg-gray-50 rounded-lg p-4 border border-gray-200"
-                >
+                <template v-for="{ exercise, number } in rows" :key="exercise.id">
+                <h4 v-if="number === null" class="pt-2 text-sm font-bold text-gray-700">{{ exercise.name }}</h4>
+                <div v-else class="bg-gray-50 rounded-lg p-4 border border-gray-200">
                   <div class="flex items-start gap-3">
                     <span class="flex-shrink-0 w-8 h-8 rounded-full bg-summit-600 text-white text-sm font-bold flex items-center justify-center">
-                      {{ index + 1 }}
+                      {{ number }}
                     </span>
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-0">
                       <h4 class="font-semibold text-gray-900 mb-1">{{ exercise.name }}</h4>
                       <p class="text-sm text-gray-600 mb-2">{{ formatExerciseDetails(exercise) }}</p>
+                      <p v-if="exercise.description" class="text-sm text-gray-700 mb-2 whitespace-pre-line">{{ exercise.description }}</p>
+                      <ExerciseVideo class="mb-2" :url="exercise.video_url" :exercise-name="exercise.name" />
                       <p v-if="exercise.notes" class="text-xs text-gray-500 italic">
                         Note: {{ exercise.notes }}
                       </p>
                     </div>
                   </div>
                 </div>
+                </template>
               </div>
             </div>
           </div>

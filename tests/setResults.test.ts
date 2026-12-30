@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  beats, blankRows, describePrescription, describeRows, formatSeconds, logMode, parseSeconds, pbCandidate, summarize,
+  beats, blankRows, describePrescription, describeRows, formatSeconds, logMode, parseSeconds, pbCandidate, scaleLoad, summarize,
 } from '../src/utils/setResults'
 
 test('times keep hundredths and accept minutes, hours and a decimal comma', () => {
@@ -43,4 +43,17 @@ test('results and prescriptions read back in one line', () => {
   assert.deepEqual(describeRows([{ set: 1, seconds: 4.52 }, { set: 2, reps: '10', weight_kg: 40 }, { set: 3 }]), ['4.52s', '10 × 40 kg'])
   assert.equal(describePrescription({ sets: 3, reps: '10', weight_kg: 40 }), '3 × 10 @ 40 kg')
   assert.equal(describePrescription({ sets: 2, reps: '3', distance_meters: 20 }), '2 × 3 × 20m')
+  // The coach's per-athlete load reaches weights and percentages, and nothing else
+  assert.equal(describePrescription(scaleLoad({ sets: 3, reps: '5', weight_kg: 97.5, intensity_percent: 80 }, 0.85)), '3 × 5 @ 83 kg, 68%')
+  assert.equal(describePrescription(scaleLoad({ sets: 3, reps: '5', weight_kg: 97.5 }, 1)), '3 × 5 @ 97.5 kg')
+  // Everything the coach prescribed reaches the athlete
+  assert.equal(
+    describePrescription({ sets: 5, reps: '5', weight_kg: 100, intensity_percent: 80, tempo: '3-1-1', rpe: 8 }),
+    '5 × 5 @ 100 kg, 80% · tempo 3-1-1 · RPE 8',
+  )
+  assert.equal(describePrescription({ sets: 5, reps: '5', intensity_percent: 80 }), '5 × 5 @ 80%')
+  assert.equal(
+    describePrescription({ distance_meters: 2000, intensity_prescription: 'race pace', target_time_seconds: 420 }),
+    '2000m · race pace · target 7:00',
+  )
 })

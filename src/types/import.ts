@@ -134,6 +134,9 @@ export interface SessionExercise {
   tempo?: string
   category?: string
   notes?: string
+  description?: string            // how to do it, shown to the athlete
+  video_url?: string              // the coach's demo video
+  intensity_prescription?: string // free text: "70-80%", "zone 2", "race pace"
   superset_group?: string
   is_section_header?: boolean
 }

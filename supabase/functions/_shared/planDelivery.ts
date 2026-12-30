@@ -5,7 +5,7 @@
  * (storefront program purchases) use the exact same rules:
  *
  *  - A week is the list of plan_sessions for a block_week. day_of_week is 0 = Monday … 6 = Sunday.
- *  - Dates match the Planner's week view: start + weekOffset × 7 + day_of_week, where weekOffset
+ *  - Dates match the Planner's week view: Monday of the start week + weekOffset × 7 + day_of_week, where weekOffset
  *    is the week's position across ALL blocks (blocks by order_index, weeks by week_number).
  *  - A session already linked to a workout (workout_id) is delivered as that workout. A
  *    self-contained session (session_data only) is snapshotted into a new workout + exercises,
@@ -63,9 +63,15 @@ export function nextMonday(from: Date): string {
   return isoDate(d)
 }
 
+/** The Monday of the week holding this date */
+export function mondayOf(iso: string): string {
+  return addDays(iso, -((parseIsoDate(iso).getDay() + 6) % 7))
+}
+
+/** day_of_week 0 is always a Monday, even if the plan's start date is mid-week. */
 export function sessionDate(startIso: string, weekOffset: number, dayOfWeek: number): string {
   const dow = Math.min(6, Math.max(0, Math.round(dayOfWeek)))
-  return addDays(startIso, weekOffset * 7 + dow)
+  return addDays(mondayOf(startIso), weekOffset * 7 + dow)
 }
 
 export function parseWeightToKg(weight: unknown): number | null {
@@ -88,12 +94,15 @@ const int = (v: unknown): number | null => {
   const n = num(v)
   return n === null ? null : Math.round(n)
 }
-/** exercises.superset_group is an integer; session_data may say "A", "B", … */
-function supersetGroup(v: unknown): number | null {
-  const n = int(v)
-  if (n !== null) return n
-  if (typeof v === 'string' && /^[a-z]$/i.test(v.trim())) return v.trim().toUpperCase().charCodeAt(0) - 64
-  return null
+/** exercises.superset_group is an integer; coaches write "A" or "A1" and "A2" for one pairing. */
+export function supersetGroup(v: unknown): number | null {
+  const letter = typeof v === 'string' ? v.trim().match(/^([a-z])\d*$/i)?.[1] : undefined
+  return letter ? letter.toUpperCase().charCodeAt(0) - 64 : int(v)
+}
+/** 1 → "A", 2 → "B" */
+export function supersetLetter(v: unknown): string {
+  const n = supersetGroup(v)
+  return n && n >= 1 && n <= 26 ? String.fromCharCode(64 + n) : ''
 }
 const str = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 
@@ -105,6 +114,7 @@ export function exerciseRowsFromSession(workoutId: string, sessionData: unknown)
     .map((ex, i) => ({
       workout_id: workoutId,
       name: ex.name,
+      description: str(ex.description),
       order_index: int(ex.order) ?? i,
       sets: str(ex.sets),
       reps: str(ex.reps),
@@ -118,6 +128,8 @@ export function exerciseRowsFromSession(workoutId: string, sessionData: unknown)
       category: str(ex.category),
       weight_kg: parseWeightToKg(ex.weight),
       notes: str(ex.notes),
+      video_url: str(ex.video_url),
+      intensity_prescription: str(ex.intensity_prescription),
       superset_group: supersetGroup(ex.superset_group),
       is_section_header: ex.is_section_header === true,
     }))
