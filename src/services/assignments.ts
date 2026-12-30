@@ -556,7 +556,7 @@ export const assignmentsService = {
   },
 
   /**
-   * Fetch upcoming assignments (next 7 days from today)
+   * Sessions still to do in the next 7 days. One finished early is left out; its own day shows it as done.
    */
   async fetchUpcomingAssignments(athleteId: string): Promise<Assignment[]> {
     const today = isoDate(new Date())
@@ -590,6 +590,7 @@ export const assignmentsService = {
         )
       `)
       .eq('athlete_id', athleteId)
+      .eq('status', 'pending')
       .gt('assigned_date', today)
       .lte('assigned_date', nextWeekStr)
       .order('assigned_date', { ascending: true })

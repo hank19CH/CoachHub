@@ -1144,6 +1144,8 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `sync_post_comments_count()` | `trigger` | Keeps `posts.comments_count` in step with `comments` (bypasses posts RLS) |
 | `guard_post_counters()` | `trigger` | Ignores direct client writes to `posts.likes_count` / `comments_count` |
 | `enforce_social_rate_limit()` | `trigger` | Per-user limits: likes 30/min·300/h, comments 5/min·60/h, follows 20/min·200/h (raises `rate_limited`) |
+| `guard_athlete_assignment_update()` | `trigger` | Athletes may only change a session's status and day |
+| `guard_completion_feedback_update()` | `trigger` | Coaches may only change the feedback on a completion |
 
 ### Triggers
 
