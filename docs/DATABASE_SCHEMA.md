@@ -810,7 +810,7 @@ Threaded comments on posts.
 | **id** | `uuid` PK | NO | `gen_random_uuid()` | |
 | follower_id | `uuid` | NO | — | FK → profiles |
 | following_id | `uuid` | NO | — | FK → profiles |
-| status | `follow_status` | YES | `'active'` | pending/active |
+| status | `follow_status` | YES | `'active'` | pending/active. Set by the database: following a private account is `pending` until that account accepts |
 | created_at | `timestamptz` | YES | `now()` | |
 
 **Constraints:** UNIQUE(follower_id, following_id)
@@ -1144,6 +1144,8 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `sync_post_comments_count()` | `trigger` | Keeps `posts.comments_count` in step with `comments` (bypasses posts RLS) |
 | `guard_post_counters()` | `trigger` | Ignores direct client writes to `posts.likes_count` / `comments_count` |
 | `enforce_social_rate_limit()` | `trigger` | Per-user limits: likes 30/min·300/h, comments 5/min·60/h, follows 20/min·200/h (raises `rate_limited`) |
+| `guard_follow_write()` | `trigger` | Decides pending/active on new follows; afterwards only the status can change |
+| `can_see_post(author, visibility)` | `boolean` | Who can see a post, for RLS. A private account's posts are visible to accepted followers only |
 | `guard_athlete_assignment_update()` | `trigger` | Athletes may only change a session's status and day |
 | `guard_completion_feedback_update()` | `trigger` | Coaches may only change the feedback on a completion |
 
@@ -1155,6 +1157,7 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `trg_likes_sync_post_count` | `likes` | AFTER INSERT OR DELETE | `sync_post_likes_count()` |
 | `trg_comments_sync_post_count` | `comments` | AFTER INSERT OR DELETE | `sync_post_comments_count()` |
 | `trg_posts_guard_counters` | `posts` | BEFORE INSERT OR UPDATE OF likes_count, comments_count | `guard_post_counters()` |
+| `trg_follows_guard_write` | `follows` | BEFORE INSERT OR UPDATE | `guard_follow_write()` |
 | `trg_likes_rate_limit` / `trg_comments_rate_limit` / `trg_follows_rate_limit` | `likes` / `comments` / `follows` | BEFORE INSERT | `enforce_social_rate_limit()` |
 
 ---

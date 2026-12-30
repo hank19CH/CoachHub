@@ -40,11 +40,9 @@ async function handleToggle() {
     } else {
       const result = await followUser(authStore.user.id, props.userId, props.isPrivate ?? false)
       if (result) {
-        if (props.isPrivate) {
-          isPending.value = true
-        } else {
-          isFollowing.value = true
-        }
+        // The database decides: following a private account is a request until accepted.
+        isPending.value = result.status === 'pending'
+        isFollowing.value = !isPending.value
         emit('change', true)
       }
     }
