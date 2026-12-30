@@ -1146,6 +1146,11 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `enforce_social_rate_limit()` | `trigger` | Per-user limits: likes 30/min·300/h, comments 5/min·60/h, follows 20/min·200/h (raises `rate_limited`) |
 | `guard_follow_write()` | `trigger` | Decides pending/active on new follows; afterwards only the status can change |
 | `can_see_post(author, visibility)` | `boolean` | Who can see a post, for RLS. A private account's posts are visible to accepted followers only |
+| `search_people(text, max)` | `table` | People by name or username, private accounts included; basic fields only |
+| `get_account_card(username)` | `table` | The same basic fields for one account |
+| `get_follow_requests()` | `table` | Requests waiting for the signed-in user |
+| `notify_new_follower()` | `trigger` | Notifies on a follow, a request and an accepted request |
+| `accept_requests_when_public()` | `trigger` | Accepts waiting requests when a private account goes public |
 | `guard_athlete_assignment_update()` | `trigger` | Athletes may only change a session's status and day |
 | `guard_completion_feedback_update()` | `trigger` | Coaches may only change the feedback on a completion |
 
@@ -1158,6 +1163,8 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `trg_comments_sync_post_count` | `comments` | AFTER INSERT OR DELETE | `sync_post_comments_count()` |
 | `trg_posts_guard_counters` | `posts` | BEFORE INSERT OR UPDATE OF likes_count, comments_count | `guard_post_counters()` |
 | `trg_follows_guard_write` | `follows` | BEFORE INSERT OR UPDATE | `guard_follow_write()` |
+| `on_new_follow` | `follows` | AFTER INSERT OR UPDATE OF status | `notify_new_follower()` |
+| `trg_profiles_accept_requests` | `profiles` | AFTER UPDATE OF is_private | `accept_requests_when_public()` |
 | `trg_likes_rate_limit` / `trg_comments_rate_limit` / `trg_follows_rate_limit` | `likes` / `comments` / `follows` | BEFORE INSERT | `enforce_social_rate_limit()` |
 
 ---

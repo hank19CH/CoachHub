@@ -1,15 +1,89 @@
 <script setup lang="ts">
+import { onUnmounted, ref, watch } from 'vue'
+import FollowButton from '@/components/social/FollowButton.vue'
+import { searchPeople, type PersonResult } from '@/services/social'
+
+const query = ref('')
+const results = ref<PersonResult[]>([])
+const searching = ref(false)
+const searched = ref(false)
+const failed = ref(false)
+
+let timer: ReturnType<typeof setTimeout> | undefined
+let latest = 0
+
+watch(query, () => {
+  clearTimeout(timer)
+  latest++
+  failed.value = false
+  if (query.value.trim().length < 2) {
+    results.value = []
+    searching.value = false
+    searched.value = false
+    return
+  }
+  searching.value = true
+  timer = setTimeout(search, 300)
+})
+
+async function search() {
+  const mine = ++latest // ignore answers that arrive after a newer search
+  searching.value = true
+  failed.value = false
+  try {
+    const found = await searchPeople(query.value.trim())
+    if (mine === latest) results.value = found
+  } catch (e) {
+    console.error('Error searching people:', e)
+    if (mine === latest) failed.value = true
+  } finally {
+    if (mine === latest) {
+      searching.value = false
+      searched.value = true
+    }
+  }
+}
+
+onUnmounted(() => clearTimeout(timer))
+
+const roleLabel = { coach: 'Coach', athlete: 'Athlete', follower: '' }
 </script>
 
 <template>
-  <div class="p-6 text-center">
-    <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-summit-100 flex items-center justify-center">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 text-summit-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-      </svg>
+  <div class="pb-20">
+    <div class="p-4">
+      <h1 class="font-display text-2xl font-bold text-gray-900 mb-3">Explore</h1>
+      <input
+        v-model="query"
+        type="search"
+        aria-label="Search for people"
+        placeholder="Search by name or username"
+        autocomplete="off"
+        class="w-full border border-gray-300 rounded-xl px-4 py-3 text-base focus:ring-2 focus:ring-summit-500 focus:border-summit-500"
+      />
     </div>
-    <h1 class="font-display text-2xl font-bold text-gray-900 mb-2">Explore</h1>
-    <p class="text-gray-600">Discover coaches, athletes, and training content.</p>
-    <p class="text-gray-400 text-sm mt-4">Coming soon...</p>
+
+    <div v-if="failed" class="px-4 text-center">
+      <p class="text-sm text-gray-700 mb-2">Search didn't work.</p>
+      <button type="button" class="btn-secondary" @click="search">Try again</button>
+    </div>
+    <p v-else-if="searching && !results.length" class="px-4 text-sm text-gray-500">Searching…</p>
+    <p v-else-if="searched && !results.length" class="px-4 text-sm text-gray-600">Nobody found for “{{ query.trim() }}”.</p>
+    <p v-else-if="!results.length" class="px-4 text-sm text-gray-600">Find coaches, athletes and friends to follow.</p>
+
+    <ul v-else class="divide-y divide-gray-100">
+      <li v-for="p in results" :key="p.id" class="flex items-center gap-3 px-4 py-3">
+        <router-link :to="`/profile/${p.username}`" class="flex items-center gap-3 flex-1 min-w-0">
+          <img :src="p.avatar_url || '/default-avatar.svg'" alt="" class="w-11 h-11 rounded-full object-cover bg-gray-200" />
+          <span class="min-w-0">
+            <strong class="block text-sm text-gray-900 truncate">{{ p.display_name }}</strong>
+            <span class="block text-xs text-gray-600 truncate">
+              @{{ p.username }}<template v-if="roleLabel[p.user_type]"> · {{ roleLabel[p.user_type] }}</template><template v-if="p.is_private"> · Private</template>
+            </span>
+          </span>
+        </router-link>
+        <FollowButton :user-id="p.id" :is-private="p.is_private" :initial-status="p.follow_status" size="sm" />
+      </li>
+    </ul>
   </div>
 </template>

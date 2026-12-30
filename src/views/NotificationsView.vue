@@ -4,11 +4,13 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useNotificationsStore } from '@/stores/notifications'
 import NotificationItem from '@/components/notifications/NotificationItem.vue'
+import { getFollowRequests } from '@/services/social'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
 const router = useRouter()
 const notificationsStore = useNotificationsStore()
 
+const requestCount = ref(0)
 const activeTab = ref<'all' | 'unread'>('all')
 
 const {
@@ -35,8 +37,13 @@ function handleNotificationClick(notification: any) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   notificationsStore.fetchNotifications()
+  try {
+    requestCount.value = (await getFollowRequests()).length
+  } catch (e) {
+    console.error('Error counting follow requests:', e)
+  }
 })
 </script>
 
@@ -85,6 +92,15 @@ onMounted(() => {
         </div>
       </template>
     </PageHeader>
+
+    <router-link
+      v-if="requestCount > 0"
+      to="/follow-requests"
+      class="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-summit-50 text-sm font-medium text-summit-800"
+    >
+      <span>{{ requestCount }} follow {{ requestCount === 1 ? 'request' : 'requests' }}</span>
+      <span>Review</span>
+    </router-link>
 
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center py-12">

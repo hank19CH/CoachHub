@@ -8,6 +8,7 @@ import type { Profile, CoachProfile, UserStreak } from '@/types/database'
 import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
 import FollowButton from '@/components/social/FollowButton.vue'
+import { getAccountCard, type AccountCard } from '@/services/social'
 import { getOrCreateConversation } from '@/services/messages'
 
 const startingConversation = ref(false)
@@ -17,6 +18,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const profile = ref<Profile | null>(null)
+/** A private account we don't follow: only its name and photo are visible */
+const lockedAccount = ref<AccountCard | null>(null)
 const coachInfo = ref<CoachProfile | null>(null)
 const streak = ref<UserStreak | null>(null)
 const posts = ref<any[]>([])
@@ -92,9 +95,14 @@ async function fetchProfile(username: string) {
       .from('profiles')
       .select('*')
       .eq('username', username)
-      .single() as { data: Profile | null; error: any }
+      .maybeSingle() as { data: Profile | null; error: any }
 
-    if (error || !data) throw error || new Error('Profile not found')
+    if (error) throw error
+    if (!data) {
+      lockedAccount.value = await getAccountCard(username)
+      if (!lockedAccount.value) throw new Error('Profile not found')
+      return
+    }
     profile.value = data
 
     if (data.user_type === 'coach') {
@@ -189,7 +197,8 @@ async function loadPosts(userId: string) {
 
     // Only filter by visibility when viewing someone else's profile
     if (!isOwnProfile.value) {
-      query = query.eq('visibility', 'public')
+      // The database hides followers-only posts from anyone who doesn't follow them
+      query = query.in('visibility', ['public', 'followers'])
     }
 
     const { data } = await query
@@ -282,6 +291,19 @@ async function loadPosts(userId: string) {
     <p class="text-gray-900 font-medium mb-2">Couldn't load profile</p>
     <p class="text-gray-600 text-sm mb-4">{{ loadError }}</p>
     <button @click="retryLoad" class="btn-primary">Try Again</button>
+  </div>
+
+  <div v-else-if="lockedAccount" class="p-6 text-center">
+    <img
+      :src="lockedAccount.avatar_url || '/default-avatar.svg'"
+      :alt="lockedAccount.display_name"
+      class="w-24 h-24 mx-auto mb-4 rounded-full object-cover bg-gray-200"
+    />
+    <h1 class="font-display text-2xl font-bold text-gray-900">{{ lockedAccount.display_name }}</h1>
+    <p class="text-gray-500 mb-4">@{{ lockedAccount.username }}</p>
+    <FollowButton :user-id="lockedAccount.id" is-private />
+    <p class="mt-6 font-medium text-gray-900">This account is private</p>
+    <p class="text-sm text-gray-600">Send a follow request to see their posts.</p>
   </div>
 
   <div v-else-if="displayProfile" class="pb-20">

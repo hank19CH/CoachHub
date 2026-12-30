@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import type { FollowStatus } from '@/types/database'
 import { getFollowStatus, followUser, unfollowUser } from '@/services/social'
 
 const props = defineProps<{
   userId: string
   isPrivate?: boolean
   size?: 'sm' | 'md'
+  /** Pass when already known (null = not following) to skip the lookup */
+  initialStatus?: FollowStatus | null
 }>()
 
 const emit = defineEmits<{
+  /** An active follow started or ended; sending or cancelling a request doesn't count */
   (e: 'change', following: boolean): void
 }>()
 
@@ -20,6 +24,11 @@ const isLoading = ref(false)
 
 onMounted(async () => {
   if (!authStore.user || authStore.user.id === props.userId) return
+  if (props.initialStatus !== undefined) {
+    isFollowing.value = props.initialStatus === 'active'
+    isPending.value = props.initialStatus === 'pending'
+    return
+  }
   const result = await getFollowStatus(authStore.user.id, props.userId)
   isFollowing.value = result.isFollowing && result.status === 'active'
   isPending.value = result.isFollowing && result.status === 'pending'
@@ -33,9 +42,9 @@ async function handleToggle() {
     if (isFollowing.value || isPending.value) {
       const success = await unfollowUser(authStore.user.id, props.userId)
       if (success) {
+        if (isFollowing.value) emit('change', false)
         isFollowing.value = false
         isPending.value = false
-        emit('change', false)
       }
     } else {
       const result = await followUser(authStore.user.id, props.userId, props.isPrivate ?? false)
@@ -43,7 +52,7 @@ async function handleToggle() {
         // The database decides: following a private account is a request until accepted.
         isPending.value = result.status === 'pending'
         isFollowing.value = !isPending.value
-        emit('change', true)
+        if (isFollowing.value) emit('change', true)
       }
     }
   } catch (e) {
