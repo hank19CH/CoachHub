@@ -289,6 +289,32 @@ const router = createRouter({
     { path: '/athlete/workouts/:id', redirect: '/athlete/dashboard' },
     { path: '/athlete/progress', redirect: '/athlete/dashboard' },
 
+    // Selling, buying and finding a coach
+    {
+      path: '/coach/store',
+      name: 'coach-store',
+      component: () => import('@/views/coach/StoreView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/store/:username',
+      name: 'storefront',
+      component: () => import('@/views/StorefrontView.vue'),
+      meta: { shareable: true, wide: true }
+    },
+    {
+      path: '/coaches',
+      name: 'find-coach',
+      component: () => import('@/views/FindCoachView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/purchases',
+      name: 'purchases',
+      component: () => import('@/views/PurchasesView.vue'),
+      meta: { requiresAuth: true }
+    },
+
     // Pricing page (public)
     {
       path: '/pricing',

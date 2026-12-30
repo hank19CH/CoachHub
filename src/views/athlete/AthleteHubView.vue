@@ -54,6 +54,20 @@ const tools: ToolSection[] = [
         path: '/athlete/teams',
         icon: 'team',
         color: 'bg-purple-500'
+      },
+      {
+        name: 'Find a coach',
+        description: 'Search, compare & apply',
+        path: '/coaches',
+        icon: 'search',
+        color: 'bg-summit-700'
+      },
+      {
+        name: 'Purchases',
+        description: 'Programs & subscriptions',
+        path: '/purchases',
+        icon: 'receipt',
+        color: 'bg-emerald-600'
       }
     ]
   },
@@ -137,6 +151,14 @@ function navigateTo(path: string) {
               <!-- Share icon -->
               <svg v-else-if="tool.icon === 'share'" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+
+              <svg v-else-if="tool.icon === 'search'" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.2-5.2m2.2-5.3a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0z" />
+              </svg>
+
+              <svg v-else-if="tool.icon === 'receipt'" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6" />
               </svg>
 
               <!-- Team icon -->

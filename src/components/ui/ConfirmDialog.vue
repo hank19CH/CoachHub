@@ -29,7 +29,7 @@ const emit = defineEmits<{
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
       @click.self="emit('cancel')"
     >
-      <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl animate-fade-in">
+      <div role="alertdialog" aria-modal="true" :aria-label="title" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl animate-fade-in">
         <h3 class="text-lg font-semibold text-gray-900 mb-2">{{ title }}</h3>
         <p v-if="message" class="text-sm text-gray-600 mb-6">{{ message }}</p>
         <div class="flex gap-3">

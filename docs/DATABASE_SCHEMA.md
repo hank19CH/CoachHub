@@ -1419,7 +1419,32 @@ CREATE TABLE group_conversation_members (
 -- ALTER TABLE messages ADD COLUMN group_conversation_id uuid REFERENCES group_conversations;
 ```
 
-### Sprint 17+: Marketplace / Program Sharing
+### Sprint 15 (built): Coach storefront — see `supabase/migrations/20261104_storefront.sql`
+
+Built differently from the sketch below: coaches sell from their own Stripe connected account (direct charges, 10% application fee).
+
+| Table | Purpose | Writes |
+|---|---|---|
+| `coach_payout_accounts` | coach → Stripe connected account + `charges_enabled` / `payouts_enabled` / `details_submitted` | service role only (storefront function, webhook) |
+| `store_products` | `kind` program / coaching / squad, `price_cents`, `currency`, `billing_interval` (null for program), `plan_id` / `group_id`, `is_published` | coach (own rows; own plans/groups only). Published rows readable by anyone |
+| `store_orders` | purchase snapshot, `application_fee_cents`, `status` (pending → paid/active → past_due/canceled/refunded/expired), Stripe ids, `fulfilled_at` | service role only. Buyer and coach can read |
+
+`coach_store_open(coach_id) → boolean` (security definer, callable by anon) tells the public storefront whether the coach can take payments. Fulfilment lives in `supabase/functions/_shared/storeFulfilment.ts`.
+
+**Round 3** (`20270108_storefront_round_3.sql`) adds product kind `service`, `requires_application`, `max_active` (spots), `turnaround_days`, `buyer_question`; on orders, a snapshot of what was bought, the buyer's answer, `due_date` / `delivered_at` and `ended_by_coach`; and:
+
+| Table / function | Purpose | Writes |
+|---|---|---|
+| `store_payments` | every charge (first and renewals), our fee, amount refunded | service role only. Buyer and coach can read |
+| `store_reviews` | one per order, from the buyer | `leave_store_review()` |
+| `coach_applications` | athlete applies for coaching or for one product; pending / accepted / declined / withdrawn | `apply_to_coach()`, `decide_application()`, `withdraw_application()` |
+| `workout_assignments.store_order_id` | marks sessions a buyer owns: hidden from the coach unless they also coach the buyer, and skipped when the coach republishes | service role |
+| `get_storefront(username)`, `find_coaches(…)` | the public page and coach search in one call each | read only |
+| `claim_store_order(id)` | lets one worker at a time deliver an order | service role only |
+
+Triggers: `guard_coach_billing` (coaches can't edit their own plan, seats or verified badge), `guard_paying_athlete` (no leaving a coach while a subscription still renews), `unpublish_empty_product`.
+
+### (Superseded sketch) Sprint 17+: Marketplace / Program Sharing
 
 ```sql
 -- Published programs available for purchase/download

@@ -9,9 +9,11 @@ const sections = [
     'Your account: name, username, email address, photo and bio, and whether you are a coach, an athlete or a follower. Coaches can add qualifications, experience, location and a website.',
     'Your training: plans, sessions, results, personal bests, goals, session notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so treat them as health information.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
+    'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
   { heading: 'Who can see it', text: [
     'Your coach sees your training, results, notes, check-ins, sport, goals and personal bests while you are connected. If you leave a coach, they lose access to your results and check-ins straight away. They can still see the sessions they wrote for you.',
+    'A coach you buy from or apply to sees your name, photo and what you wrote to them. Buying a one-off program does not let the coach see your results. Reviews are public and show your name.',
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
     'We do not sell your information or show you ads.',

@@ -223,10 +223,11 @@ onMounted(() => {
         </div>
 
         <!-- Action buttons -->
-        <div class="mt-6 flex gap-3 justify-center">
+        <div class="mt-6 flex flex-wrap gap-3 justify-center">
           <router-link :to="{ path: '/login', query: { redirect: `/profile/${profile.username}` } }" class="btn-primary">
             Sign in to follow
           </router-link>
+          <router-link v-if="profile.user_type === 'coach'" :to="`/store/${profile.username}`" class="btn-secondary">Programs and coaching</router-link>
         </div>
       </div>
 
