@@ -78,6 +78,28 @@ Already there: `athlete_assessments` table (live, unused), `personal_bests.sourc
 ## Sprint 20 — Key Metric + training-mode roles (existing brief) · ~1 sprint
 - Per Notion: engine already in repo (`channels.ts`, 23 tests). Remaining: migration, wire `generateChannelBlock()`, `KeyMetricPanel.vue`, per-exercise Mode override. Scheduled after beta feedback.
 
+## Sprint 21 — Coach videos + lessons · size and order not yet decided
+**Goal:** a coach teaches as well as programs. Videos and lessons sit inside the training, and the coach can see who has done them. Works for any coach, sport or philosophy.
+
+Requested by Henry 2026-12-30:
+- [ ] **Coach videos on exercises:** the athlete can play the coach's video from the exercise in their session
+- [ ] **Video or lesson as a session item:** the coach adds it to a session, the athlete ticks it off, the coach sees that it is done
+- [ ] **Educational content for a week or day:** a lesson module that accompanies a plan week or a single day
+- [ ] **Coach welcome and onboarding videos:** shown to an athlete when they join a coach (separate from the app's own onboarding in Sprint 14.5)
+- [ ] **Possible paid upgrade:** the educational module as an upsell on the coach subscription; the basic subscription keeps building and sending programs, athlete completion, feedback and results
+
+Already there: `exercises.video_url`, and coaches can save a video link in the workout builder and exercise library. Gaps: `planPublish.ts` does not copy the link when a week is published, and no athlete screen shows it.
+
+Proposals (Claude, 2026-12-30; not approved):
+- **Order:** video links on exercises and the tick-off item first; decide the rest after use by Henry and the first coaches
+- **Tier split:** basic = video links on exercises + one welcome video. Paid = hosted uploads, lesson modules, onboarding sequences, questions, watch tracking (hosting video is an ongoing cost)
+- **More content types:** "why this week matters" intros (video or voice note) · technique checks (athlete films a rep, coach replies) · one or two questions after a lesson · how-to guides · automatic milestone messages · reusable library released week by week
+- **Later:** coaches sell lessons as standalone courses (would build on the Sprint 15 storefront)
+
+Notes:
+- A tick shows the athlete marked it done, not that they watched it. Proof of watching needs our own player and tracking.
+- Technique checks overlap with the Sprint 18 check-in photos/video; build one athlete upload and coach review flow for both.
+
 ## Later (sequenced, not yet sized)
 - **Device data:** Strava + Garmin first (web OAuth) → Whoop, Oura → Apple Health (requires a native app) → `readiness_logs` already has HRV / resting HR / sleep / source / raw_data columns
 - **Native app shell** (Capacitor) — push notifications, Apple Health, camera
@@ -96,3 +118,4 @@ Already there: `athlete_assessments` table (live, unused), `personal_bests.sourc
 - ✅ Trial 14 days
 - ⏳ Final name (CoachHub vs Ascend vs other) — blocks the domain and storefront branding, not the build
 - ⏳ Platform fee % on coach sales (Sprint 15)
+- ⏳ Coach videos + lessons (Sprint 21): build order, which parts are paid, add-on or higher tier, and links only or hosted video
