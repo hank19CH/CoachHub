@@ -1,43 +1,38 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onBeforeUnmount, onUnmounted } from 'vue'
-import type { ImportBlock, ImportWeek, ImportWorkout, PlanType, ImportSportCategory, ImportTrainingFocus, PreImportContext, ImportClassification, PreparedContent, CoachResolutions } from '@/types/import'
-import { PLAN_TYPE_LABELS, PLAN_TYPE_DESCRIPTIONS, IMPORT_SPORT_OPTIONS, IMPORT_FOCUS_OPTIONS, IMPORT_PLAN_TYPE_OPTIONS } from '@/types/import'
-import { useRouter, onBeforeRouteLeave } from 'vue-router'
-import { importProgram, classifyImport, saveImportedProgram, saveImportedWorkout, getImportHistory, cancelActiveImport, getCachedImportResult } from '@/services/aiImport'
-import type { ImportResult, ImportHistoryRecord, ImportAmbiguity } from '@/types/import'
-import { detectAbbreviationsFromCorrections, batchSaveAbbreviations } from '@/services/coachAbbreviations'
+import { ref, shallowRef, computed, watch, nextTick, onUnmounted } from 'vue'
+import type { ImportBlock, ImportResult, ImportWorkout, PlanType } from '@/types/import'
+import { PLAN_TYPE_LABELS, PLAN_TYPE_DESCRIPTIONS } from '@/types/import'
+import { useRouter } from 'vue-router'
+import {
+  getAiAllowance, getAiImports, getTranscript, saveImportedProgram, saveImportedWorkout, startAiImport,
+  type AiAllowance, type AiImport,
+} from '@/services/aiImport'
+import { detectAbbreviationsFromCorrections, batchSaveAbbreviations, getAbbreviationMap } from '@/services/coachAbbreviations'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { AI_CONFIG } from '@/config/ai'
-import Toast from '@/components/ui/Toast.vue'
-import ImportClassificationPreview from '@/components/planner/ImportClassificationPreview.vue'
+import ImportQuestions from '@/components/planner/ImportQuestions.vue'
 import SheetColumnMatcher from '@/components/planner/SheetColumnMatcher.vue'
 import { isSheetFile, readSheets, type Sheet } from '@/services/sheetImport/readSheets'
-import type { ImportIssue } from '@/services/sheetImport/buildProgram'
-import { getAbbreviationMap } from '@/services/coachAbbreviations'
+import { findQuestions, sheetsToText, toSheet, type Transcript } from '@/services/sheetImport/transcript'
+import { issueText, type ImportIssue } from '@/services/sheetImport/buildProgram'
 import { prescriptionText } from '@/utils/prescription'
 
 const router = useRouter()
 const authStore = useAuthStore()
 
-const toastVisible = ref(false)
-const toastMessage = ref('')
-const toastType = ref<'success' | 'error' | 'info'>('success')
-
-function showToast(message: string, type: 'success' | 'error' | 'info' = 'success') {
-  toastMessage.value = message
-  toastType.value = type
-  toastVisible.value = true
-}
-
-const file = ref<File | null>(null)
-const isProcessing = ref(false)
+const files = ref<File[]>([])
+const file = computed<File | undefined>(() => files.value[0])
+const isStarting = ref(false)
 const isSaving = ref(false)
-const processingStage = ref<'uploading' | 'classifying' | 'parsing' | 'validating' | 'complete'>('uploading')
 const importResult = ref<ImportResult | null>(null)
-const historyRecord = ref<ImportHistoryRecord | null>(null)
 const error = ref<string | null>(null)
-const importHistory = ref<ImportHistoryRecord[]>([])
+
+const importStep = ref<'upload' | 'reading' | 'questions' | 'match_columns' | 'review'>('upload')
+watch(importStep, async () => {
+  await nextTick()
+  window.scrollTo({ top: 0 })
+})
 
 // Spreadsheets are read by code: match columns → review → save. No AI call.
 const sheets = shallowRef<Sheet[]>([])
@@ -51,90 +46,20 @@ const workoutSummary = (w: ImportWorkout) => {
   return [WEEKDAYS[w.dayOfWeek - 1], `${n} exercise${n === 1 ? '' : 's'}`].filter(Boolean).join(', ')
 }
 
-// PDFs and images: classify → preview → extract
-const importStep = ref<'upload' | 'match_columns' | 'classify_preview' | 'extract_preview'>('upload')
-const classificationResult = ref<ImportClassification | null>(null)
-
-// v34: Cached file parse result — shared between classify and extract
-const cachedPreparedContent = ref<PreparedContent | null>(null)
-
-// Cached auth from classify step — avoids navigator.locks deadlock on extract
-let cachedAuthData: { accessToken: string; coachId: string } | null = null
-
-// Note: Review keepalive removed (was causing auth lock contention).
-// Supabase sessions last 1 hour — coach review takes minutes at most.
-// Auth keepalive during actual AI fetch calls is handled inside
-// classifyImport() and importProgram() individually.
-
-// ── Simulated progress bar ──
-const PROGRESS_MESSAGES = [
-  { at: 0, text: 'Preparing your file...' },
-  { at: 5, text: 'Uploading to AI...' },
-  { at: 10, text: 'AI is reading your program...' },
-  { at: 18, text: 'Detecting sport & structure...' },
-  { at: 25, text: 'Identifying exercises...' },
-  { at: 32, text: 'Parsing sets, reps & intensities...' },
-  { at: 40, text: 'Mapping weekly progressions...' },
-  { at: 48, text: 'Checking for abbreviations...' },
-  { at: 55, text: 'Cross-referencing your glossary...' },
-  { at: 62, text: 'Validating exercise prescriptions...' },
-  { at: 70, text: 'Organizing into blocks & sessions...' },
-  { at: 78, text: 'Almost there...' },
-  { at: 85, text: 'Applying final polish...' },
-  { at: 90, text: 'Wrapping up... hang tight!' },
-]
-
-const simulatedProgress = ref(0)
-const progressMessage = ref('Preparing your file...')
-let progressTimerId: ReturnType<typeof setInterval> | null = null
-const progressComplete = ref(false)
-
-function startProgressSimulation() {
-  simulatedProgress.value = 0
-  progressComplete.value = false
-  progressMessage.value = PROGRESS_MESSAGES[0].text
-
-  const TOTAL_DURATION = 65_000 // 65 seconds to reach ~92%
-  const TICK_MS = 300
-  const MAX_SIMULATED = 92 // never exceed this until API returns
-  let elapsed = 0
-
-  progressTimerId = setInterval(() => {
-    elapsed += TICK_MS
-    // Ease-out curve: fast start, slows down near end
-    const t = Math.min(elapsed / TOTAL_DURATION, 1)
-    const eased = 1 - Math.pow(1 - t, 2.5) // quadratic ease-out
-    simulatedProgress.value = Math.min(Math.round(eased * MAX_SIMULATED), MAX_SIMULATED)
-
-    // Update message based on progress
-    for (let i = PROGRESS_MESSAGES.length - 1; i >= 0; i--) {
-      if (simulatedProgress.value >= PROGRESS_MESSAGES[i].at) {
-        progressMessage.value = PROGRESS_MESSAGES[i].text
-        break
-      }
-    }
-  }, TICK_MS)
-}
-
-function completeProgress() {
-  if (progressTimerId) { clearInterval(progressTimerId); progressTimerId = null }
-  simulatedProgress.value = 100
-  progressMessage.value = 'Complete!'
-  progressComplete.value = true
-}
-
-function stopProgressSimulation() {
-  if (progressTimerId) { clearInterval(progressTimerId); progressTimerId = null }
-  simulatedProgress.value = 0
-  progressComplete.value = false
-}
-
-onUnmounted(() => stopProgressSimulation())
+// PDFs, photos and irregular sheets are copied into rows by AI on the server, then follow the same
+// steps as a spreadsheet: answer what was unclear → match columns → review → save.
+const transcript = shallowRef<Transcript | null>(null)
+const questions = computed(() => (transcript.value ? findQuestions(transcript.value) : []))
+const programName = ref('')
+const allowance = ref<AiAllowance | null>(null)
+const aiLeft = computed(() => (allowance.value ? Math.max(0, allowance.value.limit - allowance.value.used) : null))
+const aiImports = ref<AiImport[]>([])
+/** The import this page is waiting for */
+const waitingFor = ref<string | null>(null)
 
 // Exercise review & abbreviation learning
 const expandedWorkouts = ref<Set<string>>(new Set())
 const originalExerciseNames = ref<Map<string, string>>(new Map()) // key: "blockIdx-weekIdx-workoutIdx-exerciseIdx" → original name
-const expandedAbbreviations = ref<string[]>([]) // abbreviations that were auto-expanded by Edge Function
 
 // Bulk exercise name review
 interface UniqueExerciseEntry {
@@ -150,23 +75,6 @@ const showAllExerciseNames = ref(false)
 const showFormatTips = ref(false)
 // Reactive map: rawName → { coachOverride, useRawName }
 const bulkOverrides = ref<Map<string, { coachOverride: string; useRawName: boolean }>>(new Map())
-
-// v31: Ambiguity resolution
-const ambiguities = computed<ImportAmbiguity[]>(() => importResult.value?.ambiguities ?? [])
-const unresolvedAmbiguities = computed(() => ambiguities.value.filter(a => !a.resolved))
-const hasUnresolvedHighPriority = computed(() => unresolvedAmbiguities.value.some(a => a.priority >= 7))
-
-function resolveAmbiguity(index: number, value: string) {
-  if (!importResult.value?.ambiguities?.[index]) return
-  importResult.value.ambiguities[index].resolved = true
-  importResult.value.ambiguities[index].resolvedValue = value
-}
-
-function unresolveAmbiguity(index: number) {
-  if (!importResult.value?.ambiguities?.[index]) return
-  importResult.value.ambiguities[index].resolved = false
-  importResult.value.ambiguities[index].resolvedValue = undefined
-}
 
 function isLikelyAbbreviation(name: string): boolean {
   const trimmed = name.trim()
@@ -366,12 +274,11 @@ const editCount = computed(() => {
 })
 
 // Snapshot all exercise names when importResult changes (for tracking edits)
-// Also auto-select plan type from AI detection
+// Also selects the plan type that fits the file
 watch(() => importResult.value, (result) => {
   if (!result) {
     originalExerciseNames.value = new Map()
     expandedWorkouts.value = new Set()
-    expandedAbbreviations.value = []
     planTypeOverridden.value = false
     selectedPlanType.value = 'block_plan'
     libraryFlags.value = new Set()
@@ -380,18 +287,10 @@ watch(() => importResult.value, (result) => {
     return
   }
 
-  // Auto-select plan type: coach pre-selection takes priority over AI detection
-  if (!planTypeOverridden.value) {
-    if (preImportPlanType.value !== 'auto') {
-      selectedPlanType.value = preImportPlanType.value
-    } else if (result.detectedPlanType) {
-      selectedPlanType.value = result.detectedPlanType
-    }
-  }
+  if (!planTypeOverridden.value && result.detectedPlanType) selectedPlanType.value = result.detectedPlanType
 
   const map = new Map<string, string>()
-  const blocks = result.blocks?.length ? result.blocks :
-    result.weeks?.length ? [{ name: result.programName, weeks: result.weeks }] : []
+  const blocks = result.blocks
   for (let bi = 0; bi < blocks.length; bi++) {
     for (let wi = 0; wi < (blocks[bi].weeks ?? []).length; wi++) {
       const week = blocks[bi].weeks[wi]
@@ -449,105 +348,114 @@ const saveCorrectionsAsAbbreviations = async () => {
   }
 }
 
-// Abort controller for the current import
-let importAbortController: AbortController | null = null
+// ── AI imports: the list, and waiting for one to finish ──
+const POLL_MS = 4000
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+let left = false
 
-// Load import history on mount
-const loadHistory = async () => {
+async function refreshAiImports() {
+  clearTimeout(pollTimer)
   try {
-    importHistory.value = await getImportHistory(10)
+    ;[aiImports.value, allowance.value] = await Promise.all([getAiImports(), getAiAllowance()])
+    const mine = aiImports.value.find(r => r.id === waitingFor.value)
+    if (mine?.status === 'done') await openAiImport(mine)
+    else if (mine?.status === 'failed') {
+      waitingFor.value = null
+      importStep.value = 'upload'
+      error.value = mine.error
+    }
   } catch (err) {
-    console.error('Failed to load history:', err)
+    console.error('[SmartImport] Could not check imports:', err) // offline for a moment: try again below
+  }
+  if (!left && (waitingFor.value || aiImports.value.some(r => r.status === 'reading'))) pollTimer = setTimeout(refreshAiImports, POLL_MS)
+}
+refreshAiImports()
+onUnmounted(() => { left = true; clearTimeout(pollTimer) })
+
+async function readWithAi(source: Parameters<typeof startAiImport>[0]) {
+  if (isStarting.value) return
+  isStarting.value = true
+  error.value = null
+  try {
+    waitingFor.value = (await startAiImport(source)).id
+    importStep.value = 'reading'
+  } catch (err) {
+    importStep.value = 'upload'
+    error.value = err instanceof Error ? err.message : 'The import could not be started.'
+  } finally {
+    isStarting.value = false
+    refreshAiImports()
   }
 }
 
-loadHistory()
-
-// Warn user before navigating away during processing
-onBeforeRouteLeave((_to, _from, next) => {
-  if (isProcessing.value) {
-    const leave = window.confirm(
-      'An import is still processing. Leaving will cancel it. Continue?'
-    )
-    if (leave) {
-      cancelActiveImport()
-      importAbortController?.abort()
-    }
-    next(leave)
-  } else {
-    next()
+async function openAiImport(record: AiImport) {
+  waitingFor.value = null
+  error.value = null
+  try {
+    const read = await getTranscript(record.id)
+    await loadGlossary()
+    transcript.value = read
+    programName.value = read.program_name || record.file_name.replace(/\.[^.]+$/, '')
+    if (questions.value.length) importStep.value = 'questions'
+    else handleAnswers({})
+  } catch (err) {
+    importStep.value = 'upload'
+    error.value = err instanceof Error ? err.message : 'This import could not be opened.'
   }
-})
+}
 
-// Also cancel on component destroy (e.g. browser refresh)
-onBeforeUnmount(() => {
-  if (isProcessing.value) {
-    cancelActiveImport()
-    importAbortController?.abort()
-    stopProgressSimulation()
-  }
-})
+/** The coach has settled everything unclear: carry on as a spreadsheet */
+function handleAnswers(answers: Record<string, string>) {
+  sheets.value = [toSheet(transcript.value!, answers)]
+  importStep.value = 'match_columns'
+}
 
 const fileTypeLabel = computed(() => {
   if (!file.value) return ''
-  const type = file.value.type
-  if (type.includes('excel') || type.includes('spreadsheet')) return 'Excel'
-  if (type.includes('csv')) return 'CSV'
-  if (type.includes('pdf')) return 'PDF'
-  if (type.includes('image')) return 'Image'
-  return 'File'
+  if (files.value.length > 1) return `${files.value.length} photos`
+  if (isSheet.value) return 'Spreadsheet'
+  return /\.pdf$/i.test(file.value.name) ? 'PDF' : 'Photo'
 })
 
-// Normalize import blocks for preview (handles both new blocks[] and legacy weeks[] format)
-const previewBlocks = computed<ImportBlock[]>(() => {
-  if (!importResult.value) return []
-  if (importResult.value.blocks && importResult.value.blocks.length > 0) {
-    return importResult.value.blocks
-  }
-  if (importResult.value.weeks && importResult.value.weeks.length > 0) {
-    return [{ name: importResult.value.programName, weeks: importResult.value.weeks }]
-  }
-  return []
-})
+const previewBlocks = computed<ImportBlock[]>(() => importResult.value?.blocks ?? [])
 
 const totalPreviewWeeks = computed(() =>
   previewBlocks.value.reduce((sum, b) => sum + (b.weeks?.length ?? 0), 0)
 )
 
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  if (target.files && target.files.length > 0) {
-    file.value = target.files[0]
-    error.value = null
-    importResult.value = null
+function chooseFiles(list: FileList | null | undefined) {
+  const chosen = [...(list ?? [])]
+  if (!chosen.length) return
+  error.value = null
+  importResult.value = null
+  const extension = (f: File) => '.' + f.name.split('.').pop()!.toLowerCase()
+  if (!chosen.every(f => AI_CONFIG.import.supportedExtensions.includes(extension(f)))) {
+    error.value = 'Choose an Excel, CSV, PDF, JPG or PNG file.'
+  } else if (chosen.length > 1 && !chosen.every(f => /\.(jpe?g|png)$/i.test(f.name))) {
+    error.value = 'Choose one file at a time. Only photos can be added together.'
+  } else if (chosen.length > AI_CONFIG.import.maxPhotos) {
+    error.value = `Choose up to ${AI_CONFIG.import.maxPhotos} photos.`
+  } else {
+    files.value = chosen
   }
+}
+
+const handleFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  chooseFiles(input.files)
+  input.value = '' // so the same file can be chosen again
 }
 
 const handleDrop = (event: DragEvent) => {
   event.preventDefault()
   isDragging.value = false
-  const droppedFile = event.dataTransfer?.files[0]
-  if (droppedFile) {
-    file.value = droppedFile
-    error.value = null
-    importResult.value = null
-  }
+  chooseFiles(event.dataTransfer?.files)
 }
 
 const isDragging = ref(false)
 
-// Pre-import context dropdowns (all default to 'auto' = current behavior)
-const preImportSport = ref<ImportSportCategory | 'auto'>('auto')
-const preImportPlanType = ref<PlanType | 'auto'>('auto')
-const preImportFocus = ref<ImportTrainingFocus | 'auto'>('auto')
-
-/** Build the pre-import context from dropdown selections */
-const buildPreImportContext = (): PreImportContext => {
-  const context: PreImportContext = {}
-  if (preImportSport.value !== 'auto') context.coachSport = preImportSport.value
-  if (preImportPlanType.value !== 'auto') context.coachPlanType = preImportPlanType.value
-  if (preImportFocus.value !== 'auto') context.coachTrainingFocus = preImportFocus.value
-  return context
+async function loadGlossary() {
+  glossary.value = authStore.user?.id ? await getAbbreviationMap(authStore.user.id) : {}
 }
 
 /** Spreadsheet step 1: read the file and let the coach match its columns */
@@ -560,7 +468,9 @@ const openSheet = async (f: File) => {
   try {
     const read = readSheets(await f.arrayBuffer(), f.name)
     if (!read.length) throw new Error('empty')
-    glossary.value = authStore.user?.id ? await getAbbreviationMap(authStore.user.id) : {}
+    await loadGlossary()
+    transcript.value = null
+    programName.value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
     sheets.value = read
     importStep.value = 'match_columns'
   } catch (err) {
@@ -572,183 +482,17 @@ const openSheet = async (f: File) => {
 /** Spreadsheet step 2: columns matched → the same review screen as every other import */
 const handleSheetConfirm = (result: ImportResult, issues: ImportIssue[]) => {
   sheetIssues.value = issues
-  historyRecord.value = null
   importResult.value = result
-  importStep.value = 'extract_preview'
-  window.scrollTo({ top: 0 })
+  importStep.value = 'review'
 }
 
-/**
- * Step 1 (PDFs and images): Prepare file + classify to detect mesocycle structure.
- * File is parsed ONCE and cached for reuse in the extract step.
- * If mesocycle detected → show classification preview.
- * If standalone sessions or classify fails → fall through to direct extract.
- */
-const handleImport = async () => {
-  console.log('[SmartImport] handleImport called, file=', file.value?.name, 'isProcessing=', isProcessing.value)
-  if (!file.value || isProcessing.value) return
-  if (isSheet.value) return openSheet(file.value)
-
-  isProcessing.value = true
-  error.value = null
-  cachedPreparedContent.value = null
-  importAbortController = new AbortController()
-  startProgressSimulation()
-
-  try {
-    const context = buildPreImportContext()
-    console.log('[SmartImport] Pre-import context:', context)
-
-    // classifyImport handles auth + file parsing internally.
-    // It returns preparedContent + authData which we cache for the extract step.
-    try {
-      console.log('[SmartImport] Calling classifyImport...')
-      const { classification, preparedContent, authData } = await classifyImport(
-        file.value, importAbortController.signal, context
-      )
-      cachedPreparedContent.value = preparedContent
-      cachedAuthData = authData
-      console.log('[SmartImport] Classification result:', classification.detected_type, 'confidence=', classification.confidence)
-
-      if (classification.detected_type === 'mesocycle_program' && classification.confidence >= 0.4) {
-        // Show classification preview for coach confirmation
-        completeProgress()
-        classificationResult.value = classification
-        importStep.value = 'classify_preview'
-        isProcessing.value = false
-        importAbortController = null
-        showToast('Mesocycle structure detected — review below', 'info')
-        return
-      }
-    } catch (classifyErr) {
-      // Classify failed — fall through to direct extract (non-blocking)
-      console.warn('[SmartImport] Classify step failed, falling through to extract:', classifyErr)
-    }
-
-    // Direct extract (no mesocycle or classify failed)
-    console.log('[SmartImport] Running direct extract (no mesocycle or classify failed)')
-    await runDirectExtract(context)
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Import failed'
-    showToast(error.value, 'error')
-    console.error('[SmartImport] Import error:', err)
-  } finally {
-    isProcessing.value = false
-    stopProgressSimulation()
-    importAbortController = null
-  }
-}
-
-/**
- * Step 2a: Coach confirmed mesocycle classification → run full extract
- * WITH coach resolutions threaded into the extract prompt.
- */
-const handleClassifyConfirm = async () => {
-  if (!file.value || isProcessing.value) return
-
-  isProcessing.value = true
-  error.value = null
-  importAbortController = new AbortController()
-  startProgressSimulation()
-
-  try {
-    const context = buildPreImportContext()
-
-    // v34: Gather coach resolutions from the classification review
-    const resolutions: CoachResolutions = {
-      classifyResult: classificationResult.value ?? undefined,
-      resolvedAmbiguities: classificationResult.value?.ambiguities?.filter(a => a.resolved) ?? [],
-      confirmedBlockName: classificationResult.value?.block_config?.name,
-    }
-
-    await runDirectExtract(context, resolutions)
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Import failed'
-    showToast(error.value, 'error')
-    console.error('Import error:', err)
-  } finally {
-    isProcessing.value = false
-    stopProgressSimulation()
-    importAbortController = null
-  }
-}
-
-/**
- * Step 2b: Coach chose "skip mesocycle" → run standard extract (no resolutions).
- */
-const handleClassifyFallback = async () => {
-  if (!file.value || isProcessing.value) return
-
-  classificationResult.value = null
-  isProcessing.value = true
-  error.value = null
-  importAbortController = new AbortController()
-  startProgressSimulation()
-
-  try {
-    const context = buildPreImportContext()
-    // No resolutions — extract without mesocycle context
-    await runDirectExtract(context, undefined)
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Import failed'
-    showToast(error.value, 'error')
-    console.error('Import error:', err)
-  } finally {
-    isProcessing.value = false
-    stopProgressSimulation()
-    importAbortController = null
-  }
-}
-
-/** Resolve an ambiguity on the classification result */
-const handleClassifyResolveAmbiguity = (index: number, value: string) => {
-  if (!classificationResult.value?.ambiguities?.[index]) return
-  classificationResult.value.ambiguities[index].resolved = true
-  classificationResult.value.ambiguities[index].resolvedValue = value
-}
-
-const handleClassifyUnresolveAmbiguity = (index: number) => {
-  if (!classificationResult.value?.ambiguities?.[index]) return
-  classificationResult.value.ambiguities[index].resolved = false
-  classificationResult.value.ambiguities[index].resolvedValue = undefined
-}
-
-/**
- * Run the direct extract (importProgram).
- * Shared by both "no mesocycle" and "confirm mesocycle" paths.
- * v34: Accepts optional CoachResolutions, reuses cached PreparedContent.
- */
-const runDirectExtract = async (context: PreImportContext, resolutions?: CoachResolutions) => {
+const handleImport = () => {
   if (!file.value) return
-
-  if (!importAbortController) importAbortController = new AbortController()
-
-  const result = await importProgram(
-    file.value,
-    importAbortController.signal,
-    context,
-    resolutions,
-    cachedPreparedContent.value ?? undefined,
-    cachedAuthData ?? undefined,
-  )
-
-  completeProgress()
-  await new Promise(resolve => setTimeout(resolve, 400))
-
-  importResult.value = result.importResult
-  historyRecord.value = result.historyRecord
-  importStep.value = 'extract_preview'
-  classificationResult.value = null
-  if (result.expandedAbbreviations?.length) {
-    expandedAbbreviations.value = result.expandedAbbreviations
-  }
-
-  const workouts = result.historyRecord?.workouts_imported ?? 0
-  const exercises = result.historyRecord?.exercises_imported ?? 0
-  showToast(`Imported ${workouts} workouts & ${exercises} exercises — review below`)
-
-  await loadHistory()
+  return isSheet.value ? openSheet(file.value) : readWithAi({ files: files.value })
 }
+
+/** The coach chose AI for a sheet whose layout can't be matched column by column */
+const readSheetWithAi = (tabs: Sheet[]) => readWithAi({ fileName: file.value?.name ?? 'Spreadsheet', sheetText: sheetsToText(tabs) })
 
 const handleConfirmImport = async () => {
   if (!importResult.value) return
@@ -768,16 +512,12 @@ const handleConfirmImport = async () => {
 
     if (selectedPlanType.value === 'single_session') {
       // Single session → save directly as a workout (no plan structure)
-      const { id: workoutId } = await saveImportedWorkout(
-        importResult.value,
-        historyRecord.value?.id,
-      )
+      const { id: workoutId } = await saveImportedWorkout(importResult.value)
       router.push(`/coach/workouts/${workoutId}/edit`)
     } else {
       // All other plan types → save as plan with blocks/weeks/sessions
       const planId = await saveImportedProgram(
         importResult.value,
-        historyRecord.value?.id,
         libraryFlags.value.size > 0 ? libraryFlags.value : undefined,
       )
       router.push(`/coach/planner/${planId}`)
@@ -790,56 +530,21 @@ const handleConfirmImport = async () => {
   }
 }
 
-const handleResumeSave = async (record: ImportHistoryRecord) => {
-  isSaving.value = true
-  error.value = null
-  try {
-    const cached = await getCachedImportResult(record.id)
-    if (!cached) {
-      error.value = 'Cached result expired or not found. Please re-import the file.'
-      return
-    }
-    importResult.value = cached
-    historyRecord.value = record
-    importStep.value = 'extract_preview'
-    classificationResult.value = null
-    // Show the preview — user can then hit "Confirm & Save"
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load cached result'
-    console.error('Resume error:', err)
-  } finally {
-    isSaving.value = false
-  }
-}
-
 const handleCancel = () => {
-  // If processing, abort the in-flight request
-  if (isProcessing.value) {
-    cancelActiveImport()
-    importAbortController?.abort()
-    isProcessing.value = false
-    stopProgressSimulation()
-  }
-  file.value = null
+  files.value = []
   importResult.value = null
-  historyRecord.value = null
-  classificationResult.value = null
-  cachedPreparedContent.value = null
-  cachedAuthData = null
+  transcript.value = null
+  waitingFor.value = null // an AI read carries on, and stays in the list below
   importStep.value = 'upload'
   sheets.value = []
   sheetIssues.value = []
   showAllWeeks.value = false
   error.value = null
-  processingStage.value = 'uploading'
   selectedPlanType.value = 'block_plan'
   planTypeOverridden.value = false
   libraryFlags.value = new Set()
   bulkOverrides.value = new Map()
   showAllExerciseNames.value = false
-  preImportSport.value = 'auto'
-  preImportPlanType.value = 'auto'
-  preImportFocus.value = 'auto'
 }
 
 const formatFileSize = (bytes: number) => {
@@ -856,23 +561,6 @@ const formatDate = (dateStr: string) => {
     hour: 'numeric',
     minute: '2-digit'
   })
-}
-
-const statusColor = (status: string) => {
-  switch (status) {
-    case 'success': return 'text-emerald-600'
-    case 'failed': return 'text-red-600'
-    case 'partial': return 'text-amber-600'
-    default: return 'text-gray-600'
-  }
-}
-
-const statusIcon = (status: string) => {
-  switch (status) {
-    case 'success': return 'M5 13l4 4L19 7'
-    case 'failed': return 'M6 18L18 6M6 6l12 12'
-    default: return 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'
-  }
 }
 </script>
 
@@ -902,49 +590,32 @@ const statusIcon = (status: string) => {
         <div v-if="importStep === 'match_columns'" class="p-4 sm:p-6">
           <SheetColumnMatcher
             :sheets="sheets"
-            :file-name="file?.name ?? ''"
+            :program-name="programName"
+            :transcribed="!!transcript"
+            :ai-left="aiLeft"
+            :ai-busy="isStarting"
             :coach-id="authStore.user?.id ?? ''"
             :glossary="glossary"
             @confirm="handleSheetConfirm"
+            @read-with-ai="readSheetWithAi"
             @cancel="handleCancel"
           />
         </div>
 
-        <!-- Classification Preview (step 2: coach reviews mesocycle detection) -->
-        <div v-else-if="classificationResult && importStep === 'classify_preview'" class="p-6">
-          <ImportClassificationPreview
-            :classification="classificationResult"
-            :disabled="isProcessing"
-            @confirm="handleClassifyConfirm"
-            @fallback="handleClassifyFallback"
-            @cancel="handleCancel"
-            @resolve-ambiguity="handleClassifyResolveAmbiguity"
-            @unresolve-ambiguity="handleClassifyUnresolveAmbiguity"
-          />
+        <!-- AI is reading the file -->
+        <div v-else-if="importStep === 'reading'" class="p-6 text-center" role="status">
+          <svg class="animate-spin h-8 w-8 mx-auto text-summit-500" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <h2 class="mt-4 text-lg font-bold text-gray-900">Reading your program</h2>
+          <p class="mt-1 text-sm text-gray-600 max-w-sm mx-auto">A long program can take a few minutes. You can leave this page: it will be waiting under Recent AI imports.</p>
+          <button type="button" class="mt-5 px-6 py-3 border border-gray-300 rounded-xl font-medium hover:bg-gray-50 transition-colors" @click="handleCancel">Import something else</button>
+        </div>
 
-          <!-- Progress bar during extraction (after classify confirm) -->
-          <div v-if="isProcessing" class="mt-6 space-y-4 border-t border-gray-200 pt-6">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700">{{ progressMessage }}</span>
-                <span class="text-xs font-mono text-gray-400">{{ simulatedProgress }}%</span>
-              </div>
-              <div class="h-2.5 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  class="h-full rounded-full transition-all duration-300 ease-out"
-                  :class="progressComplete ? 'bg-emerald-500' : 'bg-gradient-to-r from-summit-500 to-summit-600 animate-pulse'"
-                  :style="{ width: simulatedProgress + '%' }"
-                ></div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 text-xs text-gray-500">
-              <svg class="animate-spin h-3.5 w-3.5 text-summit-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <span>Full extraction in progress &mdash; this may take 60-90 seconds</span>
-            </div>
-          </div>
+        <!-- What the AI couldn't read for certain -->
+        <div v-else-if="importStep === 'questions'" class="p-4 sm:p-6">
+          <ImportQuestions :questions="questions" @confirm="handleAnswers" @cancel="handleCancel" />
         </div>
 
         <!-- File Upload (pre-import state) -->
@@ -966,7 +637,7 @@ const statusIcon = (status: string) => {
             </div>
             <p class="text-lg font-medium text-gray-700 mb-1">Drop your file here or click to browse</p>
             <p class="text-sm text-gray-500 mb-3">
-              Excel, CSV, PDF or image (max {{ AI_CONFIG.import.maxFileSize / 1024 / 1024 }}MB)
+              Excel, CSV, PDF or photos (max {{ AI_CONFIG.import.maxFileSize / 1024 / 1024 }}MB)
             </p>
 
             <a
@@ -994,7 +665,7 @@ const statusIcon = (status: string) => {
                   <ul class="list-disc list-inside space-y-1 text-gray-500">
                     <li>Any spreadsheet with <strong>one exercise per row</strong>: you tell us what each column means, and we remember it</li>
                     <li>The CoachHub template, which needs no matching</li>
-                    <li>Clean PDFs or images of training plans with readable text</li>
+                    <li>PDFs, photos and unusual spreadsheets, read by AI (up to {{ allowance?.limit ?? 5 }} a month). Add up to {{ AI_CONFIG.import.maxPhotos }} photos of one program together</li>
                     <li>Block plans, season plans, and single session formats</li>
                   </ul>
                 </div>
@@ -1020,6 +691,7 @@ const statusIcon = (status: string) => {
             <input
               ref="fileInput"
               type="file"
+              multiple
               :accept="AI_CONFIG.import.supportedExtensions.join(',')"
               @change="handleFileChange"
               class="hidden"
@@ -1038,12 +710,13 @@ const statusIcon = (status: string) => {
                 <div>
                   <p class="font-medium text-gray-900">{{ file.name }}</p>
                   <p class="text-sm text-gray-500">
-                    {{ fileTypeLabel }} &middot; {{ formatFileSize(file.size) }}
+                    {{ fileTypeLabel }} &middot; {{ formatFileSize(files.reduce((n, f) => n + f.size, 0)) }}
                   </p>
                 </div>
               </div>
               <button
-                @click="file = null"
+                @click="files = []"
+                aria-label="Remove file"
                 class="p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-200"
               >
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1053,70 +726,11 @@ const statusIcon = (status: string) => {
             </div>
           </div>
 
-          <!-- Pre-Import Context Dropdowns -->
-          <div v-if="file && !isSheet && !isProcessing && !importResult" class="space-y-3">
-            <p class="text-xs text-gray-500">Optional: tell us about this file to improve AI accuracy</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Sport</label>
-                <select
-                  v-model="preImportSport"
-                  class="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-summit-400 focus:border-summit-400"
-                >
-                  <option v-for="opt in IMPORT_SPORT_OPTIONS" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Plan Type</label>
-                <select
-                  v-model="preImportPlanType"
-                  class="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-summit-400 focus:border-summit-400"
-                >
-                  <option v-for="opt in IMPORT_PLAN_TYPE_OPTIONS" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Training Focus</label>
-                <select
-                  v-model="preImportFocus"
-                  class="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-summit-400 focus:border-summit-400"
-                >
-                  <option v-for="opt in IMPORT_FOCUS_OPTIONS" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Processing Stages -->
-          <div v-if="isProcessing" class="space-y-4">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700">{{ progressMessage }}</span>
-                <span class="text-xs font-mono text-gray-400">{{ simulatedProgress }}%</span>
-              </div>
-              <div class="h-2.5 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  class="h-full rounded-full transition-all duration-300 ease-out"
-                  :class="progressComplete ? 'bg-emerald-500' : 'bg-gradient-to-r from-summit-500 to-summit-600 animate-pulse'"
-                  :style="{ width: simulatedProgress + '%' }"
-                ></div>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 text-xs text-gray-500">
-              <svg class="animate-spin h-3.5 w-3.5 text-summit-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <span>PDFs typically take 60-90 seconds &mdash; spreadsheets are faster</span>
-            </div>
-          </div>
+          <p v-if="file && !isSheet && aiLeft !== null" class="text-sm text-gray-600">
+            {{ aiLeft
+              ? `AI reads PDFs and photos. This uses 1 of the ${aiLeft} you have left this month. You check everything before it's saved.`
+              : `You've used your ${allowance?.limit} AI imports this month. Spreadsheets and the template still import without a limit.` }}
+          </p>
 
           <!-- Error -->
           <div v-if="error" class="bg-red-50 border border-red-200 rounded-xl p-4">
@@ -1125,7 +739,7 @@ const statusIcon = (status: string) => {
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
               <div>
-                <p class="font-medium text-red-800">Import Failed</p>
+                <p class="font-medium text-red-800">Import failed</p>
                 <p class="text-sm text-red-700 mt-1">{{ error }}</p>
               </div>
             </div>
@@ -1135,20 +749,20 @@ const statusIcon = (status: string) => {
           <div class="flex gap-3">
             <button
               @click="handleImport"
-              :disabled="!file || isProcessing"
+              :disabled="!file || isStarting || (!isSheet && aiLeft === 0)"
               class="flex-1 bg-summit-600 text-white px-6 py-3 rounded-xl font-medium
                 hover:bg-summit-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {{ isProcessing ? 'Processing...' : isSheet ? 'Match columns' : 'Import Program' }}
+              {{ isStarting ? 'Uploading…' : isSheet ? 'Match columns' : 'Read program' }}
             </button>
             <button
               v-if="file"
               @click="handleCancel"
+              :disabled="isStarting"
               class="px-6 py-3 border border-gray-300 rounded-xl font-medium
-                hover:bg-gray-50 transition-colors"
-              :class="isProcessing ? 'border-red-300 text-red-600 hover:bg-red-50' : ''"
+                hover:bg-gray-50 disabled:opacity-50 transition-colors"
             >
-              {{ isProcessing ? 'Cancel Import' : 'Cancel' }}
+              Cancel
             </button>
           </div>
         </div>
@@ -1195,20 +809,6 @@ const statusIcon = (status: string) => {
           <div class="space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-semibold text-gray-900 text-sm">Plan Type</h3>
-              <div v-if="importResult.detectedPlanType && importResult.planTypeConfidence !== undefined">
-                <span
-                  v-if="importResult.planTypeConfidence >= 0.6"
-                  class="text-xs font-medium text-summit-700 bg-summit-100 px-2 py-0.5 rounded-full"
-                >
-                  AI detected {{ Math.round(importResult.planTypeConfidence * 100) }}%
-                </span>
-                <span
-                  v-else
-                  class="text-xs font-medium text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full"
-                >
-                  Couldn't determine type, please select
-                </span>
-              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
@@ -1230,30 +830,12 @@ const statusIcon = (status: string) => {
             </div>
           </div>
 
-          <!-- Import Stats -->
-          <div v-if="historyRecord" class="bg-summit-50 rounded-xl p-4">
-            <div class="grid grid-cols-3 gap-4 text-center">
-              <div>
-                <p class="text-xl font-bold text-summit-700">{{ historyRecord.workouts_imported }}</p>
-                <p class="text-xs text-gray-600">Workouts</p>
-              </div>
-              <div>
-                <p class="text-xl font-bold text-summit-700">{{ historyRecord.exercises_imported }}</p>
-                <p class="text-xs text-gray-600">Exercises</p>
-              </div>
-              <div>
-                <p class="text-xl font-bold text-summit-700">{{ (historyRecord.processing_time_ms / 1000).toFixed(1) }}s</p>
-                <p class="text-xs text-gray-600">Processing</p>
-              </div>
-            </div>
-          </div>
-
           <!-- Spreadsheet: what was repaired or left out -->
           <div v-if="sheetIssues.length" class="bg-amber-50 border border-amber-200 rounded-xl p-4">
             <p class="text-sm font-medium text-amber-800">Check these against your file</p>
             <ul class="mt-1 space-y-1 text-xs text-amber-800 list-disc list-inside">
               <li v-for="issue in sheetIssues" :key="issue.message">
-                {{ issue.message }} ({{ issue.rows[0]?.startsWith('week') ? '' : 'row ' }}{{ issue.rows.join(', ') }}).
+                {{ issueText(issue, Infinity) }}
               </li>
             </ul>
           </div>
@@ -1397,24 +979,6 @@ const statusIcon = (status: string) => {
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Expanded Abbreviations Banner -->
-          <div v-if="expandedAbbreviations.length > 0" class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <div class="flex items-start gap-3">
-              <svg class="w-5 h-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <div>
-                <p class="font-medium text-blue-800 text-sm">Auto-expanded {{ expandedAbbreviations.length }} abbreviation{{ expandedAbbreviations.length > 1 ? 's' : '' }}</p>
-                <p class="text-xs text-blue-700 mt-1">
-                  <span v-for="(abbr, idx) in expandedAbbreviations" :key="abbr">
-                    <code class="bg-blue-100 px-1.5 py-0.5 rounded font-mono text-blue-800">{{ abbr }}</code>
-                    <span v-if="idx < expandedAbbreviations.length - 1">, </span>
-                  </span>
-                </p>
               </div>
             </div>
           </div>
@@ -1653,86 +1217,6 @@ const statusIcon = (status: string) => {
             </div>
           </div>
 
-          <!-- Ambiguity Resolution (v31) -->
-          <div v-if="ambiguities.length > 0" class="bg-white border border-amber-200 rounded-xl overflow-hidden">
-            <div class="px-4 py-3 border-b border-amber-100 bg-amber-50/50">
-              <div class="flex items-center gap-2 flex-wrap">
-                <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h3 class="font-semibold text-gray-900 text-sm">Review Ambiguities</h3>
-                <span class="text-xs font-medium text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                  {{ unresolvedAmbiguities.length }} remaining
-                </span>
-                <span v-if="ambiguities.length - unresolvedAmbiguities.length > 0" class="text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  {{ ambiguities.length - unresolvedAmbiguities.length }} resolved
-                </span>
-              </div>
-              <p class="text-[11px] text-gray-500 mt-1.5 leading-tight">
-                The AI flagged some values it wasn't sure about. Pick the correct interpretation or type your own.
-                <span v-if="hasUnresolvedHighPriority" class="text-amber-700 font-medium"> High-priority items should be resolved before saving.</span>
-              </p>
-            </div>
-
-            <div class="divide-y divide-gray-100">
-              <div
-                v-for="(amb, idx) in ambiguities"
-                :key="idx"
-                class="px-4 py-3 transition-colors"
-                :class="amb.resolved ? 'bg-emerald-50/30' : amb.priority >= 7 ? 'bg-amber-50/50 border-l-3 border-amber-400' : ''"
-              >
-                <div class="flex items-start gap-2">
-                  <!-- Priority badge -->
-                  <span
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 mt-0.5"
-                    :class="amb.priority >= 7 ? 'bg-red-100 text-red-700' : amb.priority >= 4 ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'"
-                  >
-                    P{{ amb.priority }}
-                  </span>
-
-                  <div class="flex-1 min-w-0">
-                    <!-- Question -->
-                    <p class="text-sm text-gray-800 font-medium">{{ amb.question }}</p>
-                    <!-- Location & original value -->
-                    <p class="text-[11px] text-gray-500 mt-0.5">
-                      <span class="font-mono bg-gray-100 px-1 rounded">{{ amb.originalValue }}</span>
-                      <span v-if="amb.location" class="ml-1">in {{ amb.location }}</span>
-                    </p>
-
-                    <!-- Resolved indicator -->
-                    <div v-if="amb.resolved" class="mt-2 flex items-center gap-2">
-                      <span class="text-xs text-emerald-700 font-medium bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                        {{ amb.resolvedValue }}
-                      </span>
-                      <button
-                        @click="unresolveAmbiguity(idx)"
-                        class="text-[10px] text-gray-400 hover:text-gray-600 underline"
-                      >undo</button>
-                    </div>
-
-                    <!-- Options (when unresolved) -->
-                    <div v-else class="mt-2 flex flex-wrap gap-1.5">
-                      <button
-                        v-for="opt in amb.options"
-                        :key="opt"
-                        @click="resolveAmbiguity(idx, opt)"
-                        class="text-xs px-2.5 py-1 rounded-lg border border-gray-200 bg-white hover:bg-summit-50 hover:border-summit-300 transition-colors"
-                      >{{ opt }}</button>
-                      <input
-                        @keydown.enter="resolveAmbiguity(idx, ($event.target as HTMLInputElement).value); ($event.target as HTMLInputElement).value = ''"
-                        placeholder="Custom..."
-                        class="text-xs px-2 py-1 border border-gray-200 rounded-lg w-24 focus:outline-none focus:ring-1 focus:ring-summit-400"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- Save Error -->
           <div v-if="error" class="bg-red-50 border border-red-200 rounded-xl p-4">
             <div class="flex items-start gap-3">
@@ -1746,24 +1230,13 @@ const statusIcon = (status: string) => {
             </div>
           </div>
 
-          <!-- Unresolved ambiguity warning -->
-          <div v-if="hasUnresolvedHighPriority" class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2">
-            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-            <p class="text-xs text-amber-800">
-              <span class="font-semibold">{{ unresolvedAmbiguities.filter(a => a.priority >= 7).length }} high-priority ambiguities</span> remain unresolved. You can still save, but the AI's best guess will be used for unresolved items.
-            </p>
-          </div>
-
           <!-- Actions -->
           <div class="flex md:flex-col gap-3 pt-4 border-t border-gray-200 md:border-t-0 md:pt-0">
             <button
               @click="handleConfirmImport"
               :disabled="isSaving"
-              class="flex-1 md:flex-none text-white px-6 py-3 rounded-xl font-medium text-sm
+              class="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-medium text-sm
                 disabled:opacity-50 transition-colors"
-              :class="hasUnresolvedHighPriority ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'"
             >
               {{ isSaving ? 'Saving...' :
                  selectedPlanType === 'single_session'
@@ -1789,54 +1262,28 @@ const statusIcon = (status: string) => {
         </div><!-- /Import Preview (v-else p-6) -->
       </div>
 
-      <!-- Import History -->
-      <div v-if="importHistory.length > 0" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-200">
-          <h2 class="font-bold text-gray-900">Recent Imports</h2>
+      <!-- AI imports -->
+      <div v-if="aiImports.length && importStep !== 'reading'" class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-gray-200">
+          <h2 class="font-bold text-gray-900">Recent AI imports</h2>
+          <p v-if="allowance" class="text-xs text-gray-500 mt-0.5">{{ aiLeft }} of {{ allowance.limit }} left this month. Files that couldn't be read don't count.</p>
         </div>
-        <div class="divide-y divide-gray-100">
-          <div
-            v-for="record in importHistory"
-            :key="record.id"
-            class="flex items-center justify-between px-6 py-3 hover:bg-gray-50"
-          >
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                :class="record.status === 'success' ? 'bg-emerald-100' : record.status === 'failed' ? 'bg-red-100' : 'bg-gray-100'">
-                <svg class="w-4 h-4" :class="statusColor(record.status)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" :d="statusIcon(record.status)" />
-                </svg>
-              </div>
-              <div class="min-w-0">
-                <p class="font-medium text-gray-900 text-sm truncate">{{ record.file_name }}</p>
-                <p class="text-xs text-gray-500">
-                  {{ formatDate(record.created_at) }}
-                  <span v-if="record.status === 'success'">
-                    &middot; {{ record.workouts_imported }} workouts, {{ record.exercises_imported }} exercises
-                  </span>
-                </p>
-              </div>
+        <ul class="divide-y divide-gray-100">
+          <li v-for="record in aiImports" :key="record.id" class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3">
+            <div class="min-w-0">
+              <p class="font-medium text-gray-900 text-sm truncate">{{ record.file_name }}</p>
+              <p class="text-xs text-gray-500">{{ formatDate(record.created_at) }}</p>
+              <p v-if="record.status === 'failed'" class="text-xs text-red-700">{{ record.error }}</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0 ml-3">
-              <button
-                v-if="record.has_cached_result && record.status === 'success'"
-                @click.stop="handleResumeSave(record)"
-                class="px-3 py-1 text-xs font-medium bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors"
-              >
-                Save
-              </button>
-              <div class="text-right">
-                <p class="text-xs font-medium capitalize" :class="statusColor(record.status)">
-                  {{ record.status }}
-                </p>
-                <p v-if="record.processing_time_ms" class="text-xs text-gray-400">{{ (record.processing_time_ms / 1000).toFixed(1) }}s</p>
-              </div>
-            </div>
-          </div>
-        </div>
+            <span v-if="record.status === 'reading'" class="shrink-0 text-xs text-gray-500">Reading…</span>
+            <button
+              v-else-if="record.status === 'done'" type="button"
+              class="shrink-0 px-4 py-2 text-sm font-medium bg-summit-50 text-summit-700 rounded-lg hover:bg-summit-100 transition-colors"
+              @click="openAiImport(record)"
+            >Open</button>
+          </li>
+        </ul>
       </div>
     </div>
-
-    <Toast :message="toastMessage" :type="toastType" :visible="toastVisible" @close="toastVisible = false" />
   </div>
 </template>

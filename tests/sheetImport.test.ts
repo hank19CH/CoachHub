@@ -170,7 +170,7 @@ test('one tab per week, sets × reps together, supersets, and rows with no name'
   assert.deepEqual(ex.map(e => e.superset_group), ['A', 'A', undefined, undefined])
   assert.deepEqual([ex[2]!.distance_meters, ex[3]!.name, ex[3]!.distance_meters], [30, 'Run', 100])
   assert.equal(session(out, 0, 1, 0).exercises[0]!.rpe, 8)
-  assert.deepEqual(out.issues.map(i => i.rows), [['Week 1 5']])
+  assert.deepEqual(out.issues.map(i => i.rows), [['Week 1 row 5']])
 })
 
 test('weeks side by side are spotted, and a second Reps column is not merged into the first', () => {

@@ -23,97 +23,6 @@ export const PLAN_TYPE_DESCRIPTIONS: Record<PlanType, string> = {
   season_plan:      'Multiple blocks chained together. A full season or annual plan.',
 }
 
-// --- Pre-Import Context (Coach hints before AI processing) ---
-
-/** Sport categories mapping 1:1 to edge function SPORT_RULES keys */
-export type ImportSportCategory =
-  | 'auto'
-  | 'sprint_track'
-  | 'distance_running'
-  | 'swimming'
-  | 'cycling'
-  | 'strength'
-  | 'crossfit'
-  | 'rowing'
-  | 'combat'
-  | 'team_sport'
-  | 'gymnastics'
-
-export const IMPORT_SPORT_OPTIONS: Array<{ value: ImportSportCategory; label: string }> = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'sprint_track', label: 'Sprints / Track & Field' },
-  { value: 'distance_running', label: 'Distance Running / XC' },
-  { value: 'swimming', label: 'Swimming' },
-  { value: 'cycling', label: 'Cycling / Triathlon' },
-  { value: 'strength', label: 'Strength / Powerlifting' },
-  { value: 'crossfit', label: 'CrossFit / Functional Fitness' },
-  { value: 'rowing', label: 'Rowing / Erging' },
-  { value: 'combat', label: 'Combat Sports' },
-  { value: 'team_sport', label: 'Team Sport (Soccer, Rugby, etc.)' },
-  { value: 'gymnastics', label: 'Gymnastics / Calisthenics' },
-]
-
-/** Training focus/modality options */
-export type ImportTrainingFocus =
-  | 'auto'
-  | 'speed'
-  | 'strength'
-  | 'power'
-  | 'hypertrophy'
-  | 'conditioning'
-  | 'endurance'
-  | 'mixed'
-
-export const IMPORT_FOCUS_OPTIONS: Array<{ value: ImportTrainingFocus; label: string }> = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'speed', label: 'Speed / Velocity' },
-  { value: 'strength', label: 'Strength / Maximal' },
-  { value: 'power', label: 'Power / Explosive' },
-  { value: 'hypertrophy', label: 'Hypertrophy / Muscle Growth' },
-  { value: 'conditioning', label: 'Conditioning / MetCon' },
-  { value: 'endurance', label: 'Endurance / Aerobic' },
-  { value: 'mixed', label: 'Mixed / General' },
-]
-
-/** Coach-friendly plan type labels for the pre-import dropdown */
-export const IMPORT_PLAN_TYPE_OPTIONS: Array<{ value: PlanType | 'auto'; label: string }> = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'single_session', label: 'Single Workout' },
-  { value: 'evolving_session', label: 'Single Multi-Week Session' },
-  { value: 'block_plan', label: 'Block Plan (Multi-Week)' },
-  { value: 'season_plan', label: 'Season / Annual Plan' },
-]
-
-/** Payload shape for pre-import context hints */
-export interface PreImportContext {
-  coachSport?: ImportSportCategory
-  coachPlanType?: PlanType
-  coachTrainingFocus?: ImportTrainingFocus
-}
-
-// --- Ambiguity Detection (v31) ---
-
-/** Types of extraction ambiguities the AI can flag */
-export type AmbiguityType =
-  | 'unit_missing'           // number without clear unit (200 = meters? seconds? reps?)
-  | 'notation_unclear'       // set/rep notation ambiguous (3x10 = 3 sets of 10? or range 3-10?)
-  | 'intensity_qualitative'  // qualitative intensity ("easy", "hard") — no numeric inference
-  | 'exercise_abbreviated'   // abbreviated exercise name AI couldn't confidently expand
-  | 'multi_week_structure'   // unclear how weeks/blocks should be organized
-  | 'value_unclear'          // general unclear value
-
-/** A single ambiguity flagged by the AI during extraction */
-export interface ImportAmbiguity {
-  type: AmbiguityType
-  location: string            // which session/exercise this refers to (e.g. "Block 1 > Week 2 > Speed 1 > exercise #3")
-  originalValue: string       // the exact text from the source that is ambiguous
-  question: string            // a clear question for the coach to answer
-  options: string[]           // possible interpretations (coach picks one or types custom)
-  priority: number            // 1-10 (10 = must resolve, 1 = cosmetic)
-  resolved?: boolean          // set by frontend when coach answers
-  resolvedValue?: string      // coach's chosen answer
-}
-
 // --- Session & Exercise Types ---
 
 /** Exercise prescription within a self-contained plan session */
@@ -141,22 +50,6 @@ export interface SessionExercise {
   is_section_header?: boolean
 }
 
-/** Exercise prescription for an evolving session, varies week by week */
-export interface EvolvingExercise {
-  order: number
-  name: string
-  superset_group?: string
-  rest_seconds?: number
-  notes?: string
-  weeks: Array<{
-    week_number: number
-    sets: number | string
-    reps?: string
-    load_percent?: number
-    weight?: string
-  }>
-}
-
 export interface ImportBlock {
   name: string
   blockType?: string  // e.g. "hypertrophy", "strength", "peaking", "gpp", "spp"
@@ -170,10 +63,7 @@ export interface ImportResult {
   periodization?: 'linear' | 'undulating' | 'block' | 'conjugate' | 'mixed'
   sport?: string
   blocks: ImportBlock[]   // primary: blocks containing weeks
-  weeks?: ImportWeek[]    // backward compat: cached results from old flat format
   detectedPlanType?: PlanType
-  planTypeConfidence?: number  // 0-1
-  ambiguities?: ImportAmbiguity[]  // v31: AI-flagged extraction ambiguities for coach review
 }
 
 export interface ImportWeek {
@@ -215,7 +105,7 @@ export interface CoachAbbreviation {
   sport_context?: string[]
 }
 
-// --- Sprint 13.5: Mesocycle Classification ---
+// --- Week-by-week progression ---
 
 /** Per-week exercise prescription entry (lives in progression_params JSONB) */
 export interface ExerciseWeekEntry {
@@ -244,105 +134,6 @@ export interface ExerciseSlot {
   has_variation: boolean          // true if any week has a variation_name
   variation_summary?: string      // "Back Squat -> Half Squat (wk 3+)"
   exercise_variation_review?: boolean  // true if >3 distinct names in slot
-}
-
-/** Classification result from the classify step (no DB writes) */
-export interface ImportClassification {
-  /** Detected document structure */
-  detected_type: 'mesocycle_program' | 'standalone_sessions'
-  confidence: number              // 0-1
-
-  /** Number of weeks detected */
-  duration_weeks: number
-
-  /** Detected load metric */
-  load_metric: 'tonnage' | 'relative_intensity' | 'rpe' | 'volume_load' | 'reps_only'
-
-  /** Detected progression pattern */
-  progression_pattern: 'linear' | 'wave' | 'descending_sets' | 'step' | 'custom'
-
-  /** Intensity range detected */
-  intensity_start?: number
-  intensity_end?: number
-
-  /** Deload week index (null = none detected) */
-  deload_week?: number | null
-
-  /** Canonical workouts (each = one session day) */
-  canonical_workouts: Array<{
-    name: string
-    session_type?: string
-    exercise_count: number
-    exercises: ExerciseSlot[]
-  }>
-
-  /** Week 1 vs Week 2 sample for coach preview */
-  week_samples: Array<{
-    week_number: number
-    exercises: Array<{
-      name: string
-      prescription: string   // human-readable: "4x6 @ 70%"
-      variation_name?: string | null
-    }>
-  }>
-
-  /** AI-flagged ambiguities */
-  ambiguities: ImportAmbiguity[]
-
-  /** Block config preview */
-  block_config: {
-    name: string
-    block_type?: string
-    sport?: string
-  }
-}
-
-// --- Shared Parsing Types (v34) ---
-
-/** Intermediate parsed sheet from SheetJS — shared between classify and extract */
-export interface ParsedSheet {
-  name: string
-  headers: string[]
-  jsonRows: Record<string, string | number | null>[]
-}
-
-/** Result of prepareFileContent() — cached and reused between classify and extract */
-export interface PreparedContent {
-  fileContent: string                         // JSON text for spreadsheets, base64 for PDF/images
-  preParsed: boolean                          // true for spreadsheets (sent as text)
-  fileType: string                            // MIME type
-  coachAbbreviations: Record<string, string>  // Coach's abbreviation glossary
-}
-
-/** Coach's resolved answers from classification review, threaded into extract */
-export interface CoachResolutions {
-  classifyResult?: ImportClassification
-  resolvedAmbiguities?: ImportAmbiguity[]
-  confirmedBlockName?: string
-}
-
-export interface ImportHistoryRecord {
-  id: string
-  coach_id: string
-  file_name: string
-  file_type: string
-  file_size_bytes: number
-  storage_path: string
-  ai_model_used: string
-  processing_cost_usd: number
-  processing_time_ms: number
-  programs_imported: number
-  workouts_imported: number
-  exercises_imported: number
-  detected_periodization?: string
-  detected_duration_weeks?: number
-  detected_sport?: string
-  detected_plan_type?: PlanType | null
-  plan_type_confidence?: number | null
-  status: 'processing' | 'success' | 'partial' | 'failed'
-  error_message?: string
-  has_cached_result?: boolean
-  created_at: string
 }
 
 export interface CoachPhilosophy {

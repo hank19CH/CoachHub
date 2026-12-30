@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { functionError } from '@/utils/functionError'
 import type { CoachPhilosophy } from '@/types/import'
 
 /**
@@ -10,7 +11,7 @@ export async function analyzeCoachPhilosophy(coachId: string): Promise<CoachPhil
     body: { coachId },
   })
 
-  if (error) throw new Error(error.message || 'Philosophy analysis failed')
+  if (error) throw new Error(await functionError(error))
   if (!data?.success) throw new Error(data?.error || 'Analysis returned no result')
 
   return data.philosophy
