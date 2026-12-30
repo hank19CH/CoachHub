@@ -1,12 +1,13 @@
-import { isoDate } from '@/utils/dates'
+import { addDays, isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
 type ReadinessLog = Database['public']['Tables']['readiness_logs']['Row']
 type ReadinessLogInsert = Database['public']['Tables']['readiness_logs']['Insert']
-type ReadinessLogUpdate = Database['public']['Tables']['readiness_logs']['Update']
 type SessionFeedback = Database['public']['Tables']['session_feedback']['Row']
 type SessionFeedbackInsert = Database['public']['Tables']['session_feedback']['Insert']
+
+export type AthleteReadiness = ReadinessLog & { athlete: { display_name: string } | null }
 
 export const readinessService = {
   /**
@@ -69,21 +70,27 @@ export const readinessService = {
   },
 
   /**
-   * Get readiness logs for a coach's athletes (for dashboard)
+   * The newest check-in from each of a coach's active athletes since yesterday, lowest score first
    */
-  async getCoachAthletesReadiness(coachId: string, date?: string): Promise<ReadinessLog[]> {
-    const targetDate = date || isoDate(new Date())
+  async getCoachAthletesReadiness(coachId: string): Promise<AthleteReadiness[]> {
+    const { data: links, error: linksError } = await supabase
+      .from('coach_athletes').select('athlete_id').eq('coach_id', coachId).eq('status', 'active')
+    if (linksError) throw linksError
+    if (!links?.length) return []
 
     const { data, error } = await supabase
       .from('readiness_logs')
-      .select('*')
-      .eq('log_date', targetDate)
+      .select('*, athlete:profiles!readiness_logs_athlete_id_fkey(display_name)')
+      .in('athlete_id', links.map(l => l.athlete_id))
+      .gte('log_date', addDays(isoDate(new Date()), -1))
+      .order('log_date', { ascending: false })
+    if (error) throw error
 
-    if (error) {
-      console.error('Error fetching coach athletes readiness:', error)
-      throw new Error('Failed to fetch readiness data')
+    const newest = new Map<string, AthleteReadiness>()
+    for (const log of (data ?? []) as unknown as AthleteReadiness[]) {
+      if (!newest.has(log.athlete_id)) newest.set(log.athlete_id, log)
     }
-    return data || []
+    return [...newest.values()].sort((a, b) => (a.subjective_score ?? 11) - (b.subjective_score ?? 11))
   },
 
   // ============================================

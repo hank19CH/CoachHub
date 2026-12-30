@@ -12,7 +12,7 @@ import RestTimer from '@/components/athlete/RestTimer.vue'
 import WorkoutCompleteModal from '@/components/athlete/WorkoutCompleteModal.vue'
 import WorkoutShareModal from '@/components/athlete/WorkoutShareModal.vue'
 import type { ShareExercise } from '@/components/athlete/WorkoutShareModal.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import FinishWorkoutModal from '@/components/athlete/FinishWorkoutModal.vue'
 import Toast from '@/components/ui/Toast.vue'
 
 // Router & auth
@@ -38,7 +38,7 @@ const showCompleteModal = ref(false)
 const showShareModal = ref(false)
 const completionId = ref<string | null>(null)
 const isSubmitting = ref(false)
-const showFinishConfirm = ref(false)
+const showFinish = ref(false)
 
 // Toast state
 const toastMessage = ref('')
@@ -58,7 +58,7 @@ const allExercises = computed<Exercise[]>(() => {
 
 // Trackable exercises = everything except section headers
 const exercises = computed<Exercise[]>(() => {
-  return allExercises.value.filter(ex => !(ex as any).is_section_header)
+  return allExercises.value.filter(ex => !ex.is_section_header)
 })
 
 // Section header text that appears before the current exercise (for display)
@@ -67,14 +67,9 @@ const currentSectionHeader = computed<string | null>(() => {
   const all = assignment.value.exercises
   const current = exercises.value[currentExerciseIndex.value]
   if (!current) return null
-  const currentIdx = all.findIndex(e => e.id === current.id)
-  // Walk backwards from current exercise in the full list to find the nearest section header
-  for (let i = currentIdx - 1; i >= 0; i--) {
-    if ((all[i] as any).is_section_header) return all[i].name
-    // If we hit another real exercise before finding a header, no header for this one
-    break
-  }
-  return null
+  // A header belongs to the exercise straight after it
+  const before = all[all.findIndex(e => e.id === current.id) - 1]
+  return before?.is_section_header ? before.name : null
 })
 
 const currentExercise = computed<Exercise | null>(() => {
@@ -134,7 +129,7 @@ onMounted(async () => {
     }
     if (found.status === 'completed') {
       clearDraft(athleteId, assignmentId)
-      error.value = "You've already finished this workout."
+      router.replace(`/athlete/results/${assignmentId}`)
       return
     }
     assignment.value = found
@@ -143,6 +138,8 @@ onMounted(async () => {
     draft.value = {
       startedAt: saved?.startedAt ?? new Date().toISOString(),
       index: 0,
+      effort: saved?.effort ?? null,
+      note: saved?.note ?? '',
       exercises: Object.fromEntries(exercises.value.map(ex => [ex.id, saved?.exercises[ex.id] ?? blankEntry(ex)])),
     }
     goTo(Math.min(saved?.index ?? 0, Math.max(0, exercises.value.length - 1)))
@@ -199,12 +196,20 @@ function endRest() {
 function requestFinish() {
   if (totalLogged.value === 0) {
     showToast('Log at least one exercise before finishing.', 'error')
-  } else if (totalOpen.value > 0) {
-    showFinishConfirm.value = true
   } else {
-    finishWorkout()
+    showFinish.value = true
   }
 }
+
+// The finish step writes into the draft, so its answers survive a failed save like everything else
+const effort = computed({
+  get: () => draft.value?.effort ?? null,
+  set: v => { if (draft.value) { draft.value.effort = v; persist() } },
+})
+const note = computed({
+  get: () => draft.value?.note ?? '',
+  set: v => { if (draft.value) { draft.value.note = v; persist() } },
+})
 
 function toResult(ex: Exercise, e: ExerciseDraft): ExerciseResultData {
   const mode = logMode(ex)
@@ -232,19 +237,19 @@ const loggedResults = computed(() =>
 )
 
 async function finishWorkout() {
-  showFinishConfirm.value = false
   if (!authStore.user?.id || isSubmitting.value) return
   isSubmitting.value = true
   now.value = Date.now()
 
   const result = await completeWorkout(assignmentId, authStore.user.id, {
     durationMinutes: elapsedMinutes.value,
-    athleteNotes: null,
-    overallRpe: null,
+    athleteNotes: note.value.trim() || null,
+    overallRpe: effort.value,
     exerciseResults: loggedResults.value,
     exercises: exercises.value,
   })
   isSubmitting.value = false
+  showFinish.value = false
 
   if (!result.success) {
     // Stay here with everything still logged, so the athlete can try again
@@ -451,7 +456,7 @@ function handleModalClose() {
     <WorkoutCompleteModal
       v-if="showCompleteModal"
       :workout-name="assignment?.workout?.name || 'Workout'"
-      :duration-minutes="elapsedMinutes ?? 0"
+      :duration-minutes="elapsedMinutes"
       :exercises-completed="totalLogged"
       :has-pbs="pbIds.length > 0"
       @close="handleModalClose"
@@ -471,14 +476,15 @@ function handleModalClose() {
       @shared="handleShared"
     />
 
-    <!-- Finishing with exercises left -->
-    <ConfirmDialog
-      :open="showFinishConfirm"
-      title="Finish workout?"
-      :message="`${totalOpen} ${totalOpen === 1 ? 'exercise is' : 'exercises are'} not logged and will be left out.`"
-      confirm-text="Finish"
-      @confirm="finishWorkout"
-      @cancel="showFinishConfirm = false"
+    <!-- Finishing: effort, note, and a warning when exercises are left -->
+    <FinishWorkoutModal
+      v-if="showFinish"
+      v-model:effort="effort"
+      v-model:note="note"
+      :open-count="totalOpen"
+      :saving="isSubmitting"
+      @finish="finishWorkout"
+      @cancel="showFinish = false"
     />
 
     <!-- Toast -->

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   workoutName: string
-  durationMinutes: number
+  durationMinutes: number | null
   exercisesCompleted: number
   hasPbs: boolean
 }>()
@@ -24,7 +24,7 @@ const emit = defineEmits<{
 
       <!-- Title -->
       <h2 class="text-2xl font-bold text-gray-900 mb-2">Workout Complete!</h2>
-      <p class="text-gray-600 mb-6">Great job crushing that session</p>
+      <p class="text-gray-600 mb-6">Saved and sent to your coach</p>
 
       <!-- Stats -->
       <div class="bg-gray-50 rounded-xl p-6 mb-6 space-y-3">
@@ -32,7 +32,7 @@ const emit = defineEmits<{
           <span class="text-gray-600">Workout</span>
           <span class="font-semibold text-gray-900">{{ workoutName }}</span>
         </div>
-        <div class="flex justify-between">
+        <div v-if="durationMinutes !== null" class="flex justify-between">
           <span class="text-gray-600">Duration</span>
           <span class="font-semibold text-gray-900">{{ durationMinutes }} minutes</span>
         </div>

@@ -90,10 +90,10 @@ function handleFeedbackAdded() {
       >
         {{ showResults ? 'Hide results' : 'Show results' }}
       </button>
-      <CompletionResults v-if="showResults" class="mt-2" :results="completion.exercise_results" />
+      <CompletionResults v-if="showResults" class="mt-2" :results="completion.exercise_results" :load-modifier="completion.assignment?.load_modifier" />
     </div>
-    <p v-if="completion.athlete_notes" class="text-sm text-gray-700 break-words">
-      <span class="font-semibold">Athlete's note:</span> {{ completion.athlete_notes }}
+    <p v-if="completion.session_feedback?.notes" class="text-sm text-gray-700 break-words">
+      <span class="font-semibold">Athlete's note:</span> {{ completion.session_feedback.notes }}
     </p>
 
     <!-- Existing Feedback -->

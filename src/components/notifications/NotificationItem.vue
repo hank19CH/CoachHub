@@ -24,6 +24,7 @@ const iconType = computed(() => {
   const map: Record<string, string> = {
     like: 'heart',
     comment: 'chat',
+    coach_feedback: 'chat',
     follow: 'user-plus',
     workout_assigned: 'clipboard',
     workout_completed: 'check-circle',
@@ -36,6 +37,7 @@ const iconBgColor = computed(() => {
   const map: Record<string, string> = {
     like: 'bg-red-100',
     comment: 'bg-blue-100',
+    coach_feedback: 'bg-summit-100',
     follow: 'bg-purple-100',
     workout_assigned: 'bg-summit-100',
     workout_completed: 'bg-emerald-100',
@@ -48,6 +50,7 @@ const iconColor = computed(() => {
   const map: Record<string, string> = {
     like: 'text-red-600',
     comment: 'text-blue-600',
+    coach_feedback: 'text-summit-700',
     follow: 'text-purple-600',
     workout_assigned: 'text-summit-700',
     workout_completed: 'text-emerald-600',

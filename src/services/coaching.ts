@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { isoDate } from '@/utils/dates'
 
 /**
  * Fetch all workout completions for a coach's athletes.
@@ -44,9 +45,10 @@ export async function getAthleteCompletions(
           description
         )
       ),
+      session_feedback(notes),
       exercise_results(
         *,
-        exercise:exercises(name, order_index, sets, reps, weight_kg, duration_seconds, distance_meters)
+        exercise:exercises(name, order_index, sets, reps, weight_kg, duration_seconds, distance_meters, intensity_percent, intensity_prescription, target_time_seconds, tempo, rpe)
       )
     `)
     .in('athlete_id', athleteIds)
@@ -101,6 +103,7 @@ export async function getAthleteWorkoutHistory(
         *,
         workout:workouts(*)
       ),
+      session_feedback(notes),
       exercise_results(
         *,
         exercise:exercises(*)
@@ -134,6 +137,7 @@ export async function calculateCompliance(
   if (assignError) throw assignError
 
   const totalAssigned = assignments?.length || 0
+  const today = isoDate(new Date())
   const totalCompleted = assignments?.filter(a => a.status === 'completed').length || 0
 
   const complianceRate = totalAssigned > 0
@@ -147,7 +151,7 @@ export async function calculateCompliance(
     for (const a of sorted) {
       if (a.status === 'completed') {
         currentStreak++
-      } else {
+      } else if (a.assigned_date < today) { // today's session can still be done
         break
       }
     }
@@ -158,7 +162,7 @@ export async function calculateCompliance(
     totalCompleted,
     complianceRate: Math.round(complianceRate),
     currentStreak,
-    missedWorkouts: totalAssigned - totalCompleted
+    missedWorkouts: assignments?.filter(a => a.status !== 'completed' && a.assigned_date < today).length || 0
   }
 }
 
@@ -173,7 +177,7 @@ export async function addWorkoutFeedback(
   // Verify coach owns this athlete via coach_athletes relationship
   const { data: completion, error: fetchError } = await supabase
     .from('workout_completions')
-    .select('athlete_id')
+    .select('athlete_id, assignment_id, coach_feedback')
     .eq('id', completionId)
     .single()
 
@@ -202,6 +206,19 @@ export async function addWorkoutFeedback(
     .single()
 
   if (error) throw error
+
+  // Best effort: the feedback is saved either way, and the athlete also sees it under Finished
+  if (completion.coach_feedback !== feedback) {
+    const { error: notifyError } = await (supabase as any).from('notifications').insert({
+      user_id: completion.athlete_id,
+      actor_id: coachId,
+      type: 'coach_feedback',
+      title: completion.coach_feedback ? 'Your coach updated their feedback' : 'Your coach replied to your session',
+      message: feedback.length > 140 ? `${feedback.slice(0, 139)}…` : feedback,
+      action_url: `/athlete/results/${completion.assignment_id}`,
+    })
+    if (notifyError) console.error('Feedback saved, but the notification failed:', notifyError)
+  }
   return data
 }
 
