@@ -88,6 +88,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/interests',
+      name: 'interests',
+      component: () => import('@/views/InterestsView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/follow-requests',
       name: 'follow-requests',
       component: () => import('@/views/FollowRequestsView.vue'),

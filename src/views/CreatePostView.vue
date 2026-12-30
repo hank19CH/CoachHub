@@ -1,19 +1,39 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import MediaUploadZone from '@/components/athlete/MediaUploadZone.vue'
+import TopicSelect from '@/components/social/TopicSelect.vue'
+import VisibilityPicker from '@/components/social/VisibilityPicker.vue'
 import { uploadPostMedia, createPost } from '@/services/posts'
+import { getShareMoments } from '@/services/moments'
+import { momentCaption } from '@/utils/moments'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
 // Form state
 const caption = ref('')
 const visibility = ref<'public' | 'followers' | 'private'>('public')
+const topic = ref<string | null>(null)
+const momentKey = ref<string | null>(null)
 const mediaFiles = ref<File[]>([])
 const isSubmitting = ref(false)
 const submitError = ref('')
+
+// Came from "Write a post" about a best or milestone: start with words they can change
+onMounted(async () => {
+  if (!route.query.moment) return
+  try {
+    const moment = (await getShareMoments()).find(m => m.key === route.query.moment)
+    if (!moment) return
+    momentKey.value = moment.key
+    if (!caption.value) caption.value = momentCaption(moment)
+  } catch (e) {
+    console.error('Error loading the moment to share:', e)
+  }
+})
 
 // Computed
 const canPost = computed(() => {
@@ -53,7 +73,10 @@ async function handleSubmit() {
     }
 
     // Create the post
-    const post = await createPost(userId, caption.value.trim(), visibility.value, uploadedMedia)
+    const post = await createPost(userId, caption.value.trim(), visibility.value, uploadedMedia, {
+      topic: topic.value,
+      momentKey: momentKey.value,
+    })
 
     if (post) {
       router.push('/')
@@ -117,30 +140,8 @@ async function handleSubmit() {
         />
       </div>
 
-      <!-- Visibility -->
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">Who can see this?</label>
-        <div class="flex gap-2">
-          <button
-            v-for="opt in [
-              { value: 'public', label: 'Everyone', icon: '🌍' },
-              { value: 'followers', label: 'Followers', icon: '👥' },
-              { value: 'private', label: 'Only me', icon: '🔒' },
-            ] as const"
-            :key="opt.value"
-            @click="visibility = opt.value"
-            class="flex-1 py-2.5 px-3 rounded-lg text-sm font-medium text-center border transition-colors"
-            :class="
-              visibility === opt.value
-                ? 'border-summit-500 bg-summit-50 text-summit-700'
-                : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-            "
-          >
-            <span class="block text-lg mb-0.5">{{ opt.icon }}</span>
-            {{ opt.label }}
-          </button>
-        </div>
-      </div>
+      <TopicSelect v-model="topic" />
+      <VisibilityPicker v-model="visibility" />
 
       <!-- Spacer for bottom nav -->
       <div class="h-16"></div>

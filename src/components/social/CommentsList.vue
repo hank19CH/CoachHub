@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import SafetyMenu from '@/components/social/SafetyMenu.vue'
+import { threadComments } from '@/utils/comments'
 
 export interface CommentWithAuthor {
   id: string
   post_id: string
   author_id: string
+  parent_id: string | null
   content: string
   created_at: string
   author: {
@@ -25,7 +28,14 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'delete', commentId: string): void
   (e: 'blocked', userId: string): void
+  (e: 'reply', comment: CommentWithAuthor): void
 }>()
+
+/** Each comment followed by its replies, which are indented */
+const rows = computed(() => threadComments(props.comments).flatMap(t => [
+  { comment: t.comment, isReply: false },
+  ...t.replies.map(comment => ({ comment, isReply: true })),
+]))
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -68,16 +78,17 @@ function goToProfile(username: string) {
     </div>
 
     <!-- Empty -->
-    <div v-else-if="comments.length === 0" class="px-4 py-6 text-center text-sm text-gray-400">
+    <div v-else-if="rows.length === 0" class="px-4 py-6 text-center text-sm text-gray-400">
       No comments yet. Be the first to comment!
     </div>
 
     <!-- Comments list -->
     <div
       v-else
-      v-for="comment in comments"
+      v-for="{ comment, isReply } in rows"
       :key="comment.id"
       class="flex items-start gap-3 px-4 py-2.5"
+      :class="{ 'pl-14': isReply }"
     >
       <!-- Avatar -->
       <button @click="goToProfile(comment.author.username)" class="flex-shrink-0">
@@ -108,6 +119,13 @@ function goToProfile(username: string) {
         </p>
         <div class="flex items-center gap-3 mt-1 text-xs text-gray-400">
           <span>{{ timeAgo(comment.created_at) }}</span>
+          <button
+            v-if="authStore.user"
+            @click="emit('reply', comment)"
+            class="font-medium text-gray-500 hover:text-gray-700 transition-colors"
+          >
+            Reply
+          </button>
           <button
             v-if="comment.author_id === authStore.user?.id"
             @click="emit('delete', comment.id)"

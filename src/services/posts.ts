@@ -160,14 +160,17 @@ export async function createPost(
   authorId: string,
   caption: string,
   visibility: 'public' | 'followers' | 'private',
-  mediaFiles: UploadedMedia[]
+  mediaFiles: UploadedMedia[],
+  extra: { topic?: string | null; momentKey?: string | null } = {}
 ): Promise<Post | null> {
   try {
     // Create post record
     const postInsert: PostInsert = {
       author_id: authorId,
       content: caption || null,
-      post_type: 'manual',
+      post_type: extra.momentKey ? 'achievement' : 'manual',
+      topic: extra.topic ?? null,
+      moment_key: extra.momentKey ?? null,
       visibility,
       is_pinned: false,
       likes_count: 0,
@@ -209,90 +212,11 @@ export async function createPost(
   }
 }
 
-/**
- * Fetch feed posts with workout data
- */
-export async function getFeedPosts(limit = 25, offset = 0) {
-  try {
-    const { data, error } = await supabase
-      .from('posts')
-      .select(
-        `
-        *,
-        author:profiles!author_id(*),
-        post_media(*),
-        workout_completion:workout_completions!posts_workout_completion_id_fkey(
-          id,
-          duration_minutes,
-          overall_rpe,
-          has_pb,
-          completed_at,
-          shared_exercise_ids,
-          share_settings,
-          assignment:workout_assignments!workout_completions_assignment_id_fkey(
-            workout:workouts!workout_assignments_workout_id_fkey(
-              id,
-              name,
-              description
-            )
-          )
-        )
-      `
-      )
-      .eq('visibility', 'public')
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1)
-
-    if (error) {
-      console.error('Error fetching feed posts:', error)
-      return []
-    }
-
-    return data || []
-  } catch (error) {
-    console.error('Error in getFeedPosts:', error)
-    return []
-  }
-}
-
-/**
- * Fetch exercise results for workout card rendering
- */
-export async function getWorkoutCardData(completionId: string, exerciseIds?: string[]) {
-  try {
-    let query = supabase
-      .from('exercise_results')
-      .select(
-        `
-        *,
-        exercise:exercises!exercise_results_exercise_id_fkey(
-          id,
-          name,
-          sets,
-          reps,
-          weight_kg,
-          duration_seconds,
-          distance_meters
-        )
-      `
-      )
-      .eq('completion_id', completionId)
-      .order('exercise_id')
-
-    if (exerciseIds && exerciseIds.length > 0) {
-      query = query.in('exercise_id', exerciseIds)
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-      console.error('Error fetching workout card data:', error)
-      return []
-    }
-
-    return data || []
-  } catch (error) {
-    console.error('Error in getWorkoutCardData:', error)
-    return []
-  }
+/** Change a post's words, topic or audience. The database marks when the words changed. */
+export async function updatePost(
+  postId: string,
+  changes: { content: string | null; topic: string | null; visibility: 'public' | 'followers' | 'private' }
+): Promise<void> {
+  const { error } = await (supabase.from('posts') as any).update(changes).eq('id', postId)
+  if (error) throw new Error(error.message)
 }

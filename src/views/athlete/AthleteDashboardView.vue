@@ -10,6 +10,7 @@ import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
 import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
 import RecentResults from '@/components/athlete/RecentResults.vue'
+import ShareMoments from '@/components/social/ShareMoments.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
 
 const router = useRouter()
@@ -271,6 +272,7 @@ onMounted(() => {
             />
           </div>
         </section>
+        <ShareMoments class="mt-12" />
         <RecentResults class="mt-12" />
         <!-- After the training itself, so today's session is on the first screen -->
         <ProgressStats class="mt-12" />

@@ -9,7 +9,9 @@ import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
 import SafetyMenu from '@/components/social/SafetyMenu.vue'
 import FollowButton from '@/components/social/FollowButton.vue'
-import { getAccountCard, type AccountCard } from '@/services/social'
+import { getPostsBy, type FeedPost } from '@/services/feed'
+import { trackEvent } from '@/utils/analytics'
+import { getAccountCard, getFollowCounts, type AccountCard } from '@/services/social'
 import { getOrCreateConversation } from '@/services/messages'
 
 const startingConversation = ref(false)
@@ -23,7 +25,7 @@ const profile = ref<Profile | null>(null)
 const lockedAccount = ref<AccountCard | null>(null)
 const coachInfo = ref<CoachProfile | null>(null)
 const streak = ref<UserStreak | null>(null)
-const posts = ref<any[]>([])
+const posts = ref<FeedPost[]>([])
 const postsLoading = ref(false)
 const postCount = ref(0)
 const followerCount = ref(0)
@@ -105,6 +107,7 @@ async function fetchProfile(username: string) {
       return
     }
     profile.value = data
+    trackEvent('profile_viewed', { viewed_user_id: data.id })
 
     if (data.user_type === 'coach') {
       await fetchCoachInfo(data.id)
@@ -135,18 +138,17 @@ async function fetchCoachInfo(userId: string) {
 }
 
 async function loadProfileData(userId: string) {
-  const [streakData, , postCountData, followerData, followingData] = await Promise.all([
+  const [streakData, , postCountData, follows] = await Promise.all([
     getStreak(userId),
     loadPosts(userId),
     supabase.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', userId),
-    supabase.from('follows').select('id', { count: 'exact', head: true }).eq('following_id', userId).eq('status', 'active'),
-    supabase.from('follows').select('id', { count: 'exact', head: true }).eq('follower_id', userId).eq('status', 'active'),
+    getFollowCounts(userId),
   ])
 
   streak.value = streakData
   postCount.value = postCountData.count || 0
-  followerCount.value = followerData.count || 0
-  followingCount.value = followingData.count || 0
+  followerCount.value = follows.followers
+  followingCount.value = follows.following
 }
 
 function handleFollowChange(following: boolean) {
@@ -178,94 +180,7 @@ async function startConversation() {
 async function loadPosts(userId: string) {
   postsLoading.value = true
   try {
-    let query = supabase
-      .from('posts')
-      .select(`
-        *,
-        author:profiles!author_id(*),
-        media:post_media(*),
-        workout_completion:workout_completions!posts_workout_completion_id_fkey(
-          id, duration_minutes, overall_rpe, has_pb, completed_at,
-          shared_exercise_ids, share_settings,
-          assignment:workout_assignments!workout_completions_assignment_id_fkey(
-            workout:workouts!workout_assignments_workout_id_fkey(id, name, description)
-          )
-        )
-      `)
-      .eq('author_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(20)
-
-    // Only filter by visibility when viewing someone else's profile
-    if (!isOwnProfile.value) {
-      // The database hides followers-only posts from anyone who doesn't follow them
-      query = query.in('visibility', ['public', 'followers'])
-    }
-
-    const { data } = await query
-
-    // Normalize relations: untyped supabase returns single FK relations as arrays
-    const fetchedPosts: any[] = (data || []).map((post: any) => {
-      const author = Array.isArray(post.author) ? post.author[0] : post.author
-      const media = post.media || []
-      let wc = Array.isArray(post.workout_completion)
-        ? post.workout_completion[0] ?? null
-        : post.workout_completion ?? null
-
-      if (wc) {
-        const assignment = Array.isArray(wc.assignment) ? wc.assignment[0] ?? null : wc.assignment ?? null
-        if (assignment) {
-          assignment.workout = Array.isArray(assignment.workout) ? assignment.workout[0] ?? null : assignment.workout ?? null
-        }
-        wc = { ...wc, assignment }
-      }
-
-      return { ...post, author, media, workout_completion: wc }
-    })
-
-    const workoutPosts = fetchedPosts.filter(
-      (p: any) => p.post_type === 'workout' && p.workout_completion
-    )
-    if (workoutPosts.length > 0) {
-      const completionIds = workoutPosts.map((p: any) => p.workout_completion.id)
-      const { data: exerciseResults } = await supabase
-        .from('exercise_results')
-        .select(`
-          id, completion_id, is_pb,
-          exercise:exercises!exercise_results_exercise_id_fkey(
-            id, name, sets, reps, weight_kg, duration_seconds, distance_meters
-          )
-        `)
-        .in('completion_id', completionIds)
-
-      if (exerciseResults) {
-        // Normalize exercise relation (may be array from untyped client)
-        for (const er of exerciseResults as any[]) {
-          if (Array.isArray(er.exercise)) {
-            er.exercise = er.exercise[0] ?? null
-          }
-        }
-
-        const resultsByCompletion = new Map<string, any[]>()
-        for (const er of exerciseResults as any[]) {
-          const list = resultsByCompletion.get(er.completion_id) || []
-          list.push(er)
-          resultsByCompletion.set(er.completion_id, list)
-        }
-        for (const post of fetchedPosts) {
-          if (post.workout_completion) {
-            const sharedIds = post.workout_completion.shared_exercise_ids as string[] | null
-            let results = resultsByCompletion.get(post.workout_completion.id) || []
-            if (sharedIds && sharedIds.length > 0) {
-              results = results.filter((er: any) => sharedIds.includes(er.exercise?.id))
-            }
-            post.workout_completion.exercise_results = results
-          }
-        }
-      }
-    }
-
-    posts.value = fetchedPosts
+    posts.value = await getPostsBy(userId)
   } catch (e) {
     console.error('Error loading posts:', e)
   } finally {

@@ -1,24 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import type { PostMedia, PostType } from '@/types/database'
+import type { PostMedia, PostType, WorkoutCardData } from '@/types/database'
 import WorkoutCard from '@/components/posts/WorkoutCard.vue'
-import type { WorkoutCardExercise } from '@/components/posts/WorkoutCard.vue'
-
-export interface WorkoutCardData {
-  workoutName: string
-  duration: number | null
-  completedAt?: string
-  exercises: WorkoutCardExercise[]
-  shareSettings: {
-    show_duration: boolean
-    show_rpe: boolean
-    show_workout_name: boolean
-    show_exercise_details: boolean
-    highlight_pbs_only: boolean
-  }
-  overallRpe?: number | null
-  pbCount: number
-}
 
 const props = defineProps<{
   media: PostMedia[]

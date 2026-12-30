@@ -2,7 +2,7 @@
 /**
  * OnboardingView — Sprint 14.5. Full-screen (no app chrome).
  * No profile yet (e.g. first Google sign-in) → RoleStep creates one.
- * Coaches: profile → invite → first week → done. Athletes: about → bests → connect.
+ * Coaches: profile → invite → first week → done. Athletes: about → bests → interests → connect.
  * The current step survives a reload (sessionStorage); answers are saved as each step completes.
  */
 import { computed, onMounted, ref, watch } from 'vue'
@@ -17,6 +17,7 @@ import CoachFirstWeekStep, { type FirstWeekChoice } from '@/components/onboardin
 import CoachDoneStep from '@/components/onboarding/CoachDoneStep.vue'
 import AthleteAboutStep from '@/components/onboarding/AthleteAboutStep.vue'
 import AthleteBestsStep from '@/components/onboarding/AthleteBestsStep.vue'
+import AthleteInterestsStep from '@/components/onboarding/AthleteInterestsStep.vue'
 import AthleteConnectStep from '@/components/onboarding/AthleteConnectStep.vue'
 import type { UserType } from '@/types/database'
 
@@ -24,7 +25,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const COACH_STEPS = ['Welcome', 'Your profile', 'Invite athletes', 'Your first week', "You're in"]
-const ATHLETE_STEPS = ['About you', 'Your bests', 'Your people']
+const ATHLETE_STEPS = ['About you', 'Your bests', 'Your interests', 'Your people']
 const STEP_KEY = 'coachhub:onboarding-step'
 
 const step = ref(0)
@@ -132,12 +133,13 @@ function onFirstWeek(choice: FirstWeekChoice) {
           <div role="progressbar" :aria-valuenow="step + 1" aria-valuemin="1" :aria-valuemax="ATHLETE_STEPS.length" :aria-label="`Step ${step + 1} of ${ATHLETE_STEPS.length}`" class="flex-1 h-1.5 rounded-full bg-summit-100 overflow-hidden">
             <div class="h-full bg-summit-800 transition-all" :style="{ width: `${((step + 1) / ATHLETE_STEPS.length) * 100}%` }"></div>
           </div>
-          <button v-if="step === 1" type="button" class="text-sm font-semibold text-summit-800 px-3 min-h-[44px]" @click="step = 2">Skip</button>
+          <button v-if="step === 1 || step === 2" type="button" class="text-sm font-semibold text-summit-800 px-3 min-h-[44px]" @click="step++">Skip</button>
           <span v-else class="w-4"></span>
         </header>
         <main class="flex-1 flex flex-col px-6 pt-5 pb-8">
           <AthleteAboutStep v-if="step === 0" @next="step = 1" />
           <AthleteBestsStep v-else-if="step === 1" @next="step = 2" />
+          <AthleteInterestsStep v-else-if="step === 2" @next="step = 3" />
           <AthleteConnectStep v-else class="flex-1" />
         </main>
       </div>
