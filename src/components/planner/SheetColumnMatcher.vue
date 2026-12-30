@@ -10,7 +10,7 @@ import {
   FIELD_GROUPS, FIELD_UNITS, applySavedMatch, duplicateFields, fieldLabel, layoutKey, looksSideBySide, matchSheet, saveMatch,
   type SheetColumn, type SheetField, type SheetMatch,
 } from '@/services/sheetImport/matchColumns'
-import { buildProgram, type ImportIssue } from '@/services/sheetImport/buildProgram'
+import { buildProgram, parseLabel, type ImportIssue } from '@/services/sheetImport/buildProgram'
 import { mondayOf, nextMonday, parseIsoDate } from '@/utils/dates'
 
 const props = defineProps<{
@@ -35,21 +35,35 @@ const remembered = ref(false)
 const selected = ref<number[]>([])
 const excluded = ref<string[]>([])
 const dayMap = ref<Record<string, number>>({})
-const programName = ref(props.fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim())
+const typedName = ref<string | null>(null)
 const startDate = ref('')
 
-/** Start from one tab, together with the other program tabs laid out the same way */
-function useTab(i: number, withSimilar: boolean) {
+/** Tabs called "Week 2" or "Monday" are pieces of one program. Others may be separate programs. */
+const isPiece = (name: string) => { const l = parseLabel(name); return !!(l?.week || l?.day) }
+
+/** Start from one tab, together with the other weeks or days of the same program */
+function useTab(i: number) {
   match.value = matchSheet(props.sheets[i]!)
   remembered.value = !!match.value && applySavedMatch(props.coachId, match.value)
   excluded.value = []
   dayMap.value = {}
   selected.value = props.sheets.flatMap((s, j) =>
-    j === i || (withSimilar && layoutOf(i) && layoutOf(j) === layoutOf(i) && !NOT_PROGRAM.test(s.name)) ? [j] : [])
+    j === i || (isPiece(props.sheets[i]!.name) && isPiece(s.name) && layoutOf(i) && layoutOf(j) === layoutOf(i)) ? [j] : [])
 }
 const hasExercise = (i: number) => layouts[i]?.columns.some(c => c.field === 'exercise')
 const firstTab = props.sheets.findIndex((s, i) => hasExercise(i) && !NOT_PROGRAM.test(s.name))
-useTab(Math.max(0, firstTab), true)
+useTab(Math.max(0, firstTab))
+
+/** Tabs without an exercise column (year maps, rules) are tucked away */
+const showAllTabs = ref(false)
+const programTabs = props.sheets.map((_, i) => i).filter(hasExercise)
+const otherTabs = props.sheets.length - programTabs.length
+const visibleTabs = computed(() => (showAllTabs.value || !programTabs.length ? props.sheets.map((_, i) => i) : programTabs))
+
+const defaultName = computed(() => programTabs.length > 1 && selected.value.length === 1 && !isPiece(props.sheets[selected.value[0]!]!.name)
+  ? props.sheets[selected.value[0]!]!.name
+  : props.fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim())
+const programName = computed({ get: () => typedName.value ?? defaultName.value, set: v => { typedName.value = v } })
 
 function toggleTab(i: number) {
   if (selected.value.includes(i)) {
@@ -57,7 +71,7 @@ function toggleTab(i: number) {
   } else if (layoutOf(i) && layoutOf(i) === layoutOf(selected.value[0]!)) {
     selected.value = [...selected.value, i].sort((a, b) => a - b)
   } else {
-    useTab(i, false) // different columns: import it on its own
+    useTab(i) // different columns: import it on its own
   }
 }
 
@@ -126,17 +140,22 @@ const inputClass = 'w-full text-sm px-3 py-2 border rounded-lg bg-white focus:ou
 
     <!-- Tabs -->
     <div v-if="sheets.length > 1">
-      <h3 class="text-sm font-semibold text-gray-900 mb-2">Tabs to import</h3>
+      <h3 class="text-sm font-semibold text-gray-900">Tabs to import</h3>
+      <p class="text-xs text-gray-500 mb-2">Tap a tab to add or remove it. Tabs you choose together become one program.</p>
       <div class="flex flex-wrap gap-2">
         <button
-          v-for="(sheet, i) in sheets"
-          :key="sheet.name"
+          v-for="i in visibleTabs"
+          :key="i"
           type="button"
           :aria-pressed="selected.includes(i)"
           class="text-sm px-3 py-2 rounded-lg border transition-colors"
           :class="selected.includes(i) ? 'border-summit-500 bg-summit-50 text-summit-700 font-medium' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
           @click="toggleTab(i)"
-        >{{ sheet.name }}</button>
+        >{{ sheets[i]?.name }}</button>
+        <button
+          v-if="!showAllTabs && otherTabs && programTabs.length" type="button"
+          class="text-sm px-3 py-2 text-summit-600 hover:text-summit-700" @click="showAllTabs = true"
+        >Show {{ otherTabs }} other {{ otherTabs === 1 ? 'tab' : 'tabs' }}</button>
       </div>
     </div>
 

@@ -33,6 +33,7 @@ test('headers are matched with their units, and unknown ones are left alone', ()
   assert.deepEqual(matchHeader('Weight kg'), { field: 'load', unit: 'kg' })
   assert.deepEqual(matchHeader('Load'), { field: 'load' })
   assert.deepEqual(matchHeader('Sets x Reps'), { field: 'sets_reps' })
+  assert.deepEqual(matchHeader('Tempo (m)'), { field: 'skip' })
   assert.deepEqual(matchHeader('Actual weight'), { field: 'skip' })
 })
 
@@ -123,6 +124,8 @@ test('title rows above and between tables set the block, week and session', () =
   assert.deepEqual(upper.exercises.map(e => e.name), ['Warm-up', 'Band pull-apart', 'Main', 'Bench'])
   assert.equal(session(out, 0, 0, 1).exercises[0]!.weight, '100kg')
   assert.deepEqual(out.dayLabels.map(d => d.weekday), [1, 2])
+  const oneTab = run(workbook({ 'Block 2 sessions': [['Exercise', 'Sets'], ['Squat', 3]] }))
+  assert.equal(oneTab.result.blocks[0]!.name, 'Block 2 sessions')
 })
 
 test('blank and merged cells carry on; repeated weeks and days are filled in', () => {
@@ -142,9 +145,11 @@ test('blank and merged cells carry on; repeated weeks and days are filled in', (
 
 test('Day 1, 2, 3 can be placed on weekdays; dates set weeks and the start', () => {
   const sheet = workbook({ P: [['Week', 'Day', 'Exercise', 'Sets'], [1, 1, 'Squat', 3], [1, 2, 'Bench', 3], [2, 1, 'Squat', 4]] })
-  assert.deepEqual(run(sheet).dayLabels, [{ label: '1', weekday: 1 }, { label: '2', weekday: 2 }])
-  const out = run(sheet, { dayMap: { 2: 4 } })
-  assert.deepEqual(out.result.blocks[0]!.weeks[0]!.workouts.map(s => [s.name, s.dayOfWeek]), [['Day 1', 1], ['Day 2', 4]])
+  assert.deepEqual(run(sheet).dayLabels, [{ label: '1', weekday: 1 }, { label: '2', weekday: 4 }])
+  const out = run(sheet, { dayMap: { 2: 6 } })
+  assert.deepEqual(out.result.blocks[0]!.weeks[0]!.workouts.map(s => [s.name, s.dayOfWeek]), [['Day 1', 1], ['Day 2', 6]])
+  const weekdayNumbers = workbook({ P: [['Day', 'Exercise', 'Sets'], [1, 'Squat', 3], [2, 'Bench', 3], [4, 'Row', 3]] })
+  assert.deepEqual(run(weekdayNumbers).dayLabels.map(d => d.weekday), [1, 2, 4])
 
   const dated = run(workbook({ P: [['Date', 'Exercise', 'Sets'], [46387, 'Squat', 3], [46393, 'Bench', 3]] }, ws => {
     ws.A2!.z = ws.A3!.z = 'd/m/yyyy' // Thu 31 Dec 2026, Wed 6 Jan 2027

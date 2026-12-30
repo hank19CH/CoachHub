@@ -135,6 +135,7 @@ export function matchHeader(header: string): { field: SheetField; unit?: string 
     }
   }
   if (!field) return { field: 'skip' }
+  if (unit && !FIELD_UNITS[field] && field !== 'rpe') return { field: 'skip' } // "Tempo (m)" is a distance total, not a tempo
   const allowed = FIELD_UNITS[field]?.some(u => u.value === unit)
   return allowed ? { field, unit } : { field }
 }

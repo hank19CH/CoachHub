@@ -204,11 +204,9 @@ export function buildProgram(sheets: Sheet[], match: SheetMatch, opts: BuildOpti
     }
     const setLabels = (l: Labels) => { set('block', l.block); set('week', l.week); set('day', l.day); set('session', l.session) }
 
-    if (sheets.length > 1) {
-      const fromTab = parseLabel(sheet.name)
-      if (fromTab) setLabels(fromTab)
-      else if (!col('block')) set('block', sheet.name)
-    }
+    const fromTab = parseLabel(sheet.name)
+    if (fromTab) setLabels(fromTab)
+    else if (sheets.length > 1 && !col('block')) set('block', sheet.name)
 
     let previous: Row | null = null
     sheet.rows.forEach((cells, r) => {
@@ -391,6 +389,9 @@ interface Findings {
   firstDate?: string
 }
 
+/** Default weekdays for a number of training days a week. The coach can change them. */
+const SPREAD: Record<number, number[]> = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5] }
+
 const DAY_MS = 86_400_000
 const utc = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
 const isIso = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
@@ -399,6 +400,11 @@ function assemble(rows: Row[], opts: BuildOptions, found: Findings): BuildOutput
   const start = found.firstDate ? mondayOf(found.firstDate) : undefined
   const dayLabels = new Map<string, DayLabel>()
   const seenInWeek = new Map<string, string[]>()
+
+  // "Day 1, 2, 3" counts sessions, not weekdays, so space them out. "Day 1, 2, 4" already names weekdays.
+  const dayNumber = (r: Row) => Number(r.day.match(/^(?:day|d)?\s*(\d+)$/i)?.[1] ?? 0)
+  const numbers = new Set(rows.map(dayNumber).filter(Boolean))
+  const spread = Math.max(0, ...numbers) === numbers.size ? SPREAD[numbers.size] : undefined
 
   /** Weeks and weekdays a row is trained on */
   const place = (r: Row): { weeks: string[]; days: number[] } => {
@@ -411,7 +417,7 @@ function assemble(rows: Row[], opts: BuildOptions, found: Findings): BuildOutput
     if (named.length) return { weeks, days: [...new Set(named)] }
 
     const label = r.day || r.session
-    const n = Number(r.day.match(/^(?:day|d)?\s*(\d+)$/i)?.[1] ?? 0)
+    const n = dayNumber(r)
     if (n > 7 && !r.week) weeks = [String(Math.ceil(n / 7))] // days numbered straight through
     if (n > 7) return { weeks, days: [((n - 1) % 7) + 1] }
 
@@ -420,7 +426,7 @@ function assemble(rows: Row[], opts: BuildOptions, found: Findings): BuildOutput
     if (!seen.includes(label)) seenInWeek.set(week, [...seen, label])
     if (!dayLabels.has(label)) {
       const position = Math.min(7, seenInWeek.get(week)!.indexOf(label) + 1)
-      dayLabels.set(label, { label, weekday: opts.dayMap?.[label] ?? (n || position) })
+      dayLabels.set(label, { label, weekday: opts.dayMap?.[label] ?? spread?.[n - 1] ?? (n || position) })
     }
     return { weeks, days: [dayLabels.get(label)!.weekday] }
   }
