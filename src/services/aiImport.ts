@@ -12,7 +12,7 @@
  * Code-only extraction (spreadsheetExtractor) removed — deferred to post-beta.
  */
 
-import { isoDate } from '@/utils/dates'
+import { addDays, mondayOf, nextMonday } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import { AI_CONFIG } from '@/config/ai'
 import type {
@@ -620,9 +620,8 @@ export async function saveImportedProgram(
   console.log(`[SmartImport Save] Starting: ${blocks.length} blocks, ${totalWorkouts} sessions, planType=${planType}`)
 
   // 1. Create plan
-  const today = new Date()
-  const endDate = new Date(today)
-  endDate.setDate(endDate.getDate() + (importData.durationWeeks || 1) * 7)
+  //    Session dates are start + day of week (0 = Monday), so the plan has to start on a Monday.
+  const startDate = importData.startDate ? mondayOf(importData.startDate) : nextMonday(new Date())
 
   let plan: any
   try {
@@ -631,9 +630,9 @@ export async function saveImportedProgram(
       name: importData.programName,
       periodization_model: importData.periodization || null,
       status: 'draft',
-      start_date: isoDate(today),
-      end_date: isoDate(endDate),
-      goal_description: `Imported via Smart Import — ${importData.periodization} periodization`,
+      start_date: startDate,
+      end_date: addDays(startDate, (importData.durationWeeks || 1) * 7 - 1),
+      goal_description: importData.periodization ? `Imported via Smart Import — ${importData.periodization} periodization` : 'Imported from a spreadsheet',
       ai_generated: false,
       plan_type: planType,
     } as any)
@@ -706,6 +705,7 @@ export async function saveImportedProgram(
           tempo: ex.tempo ?? undefined,
           category: ex.category ?? undefined,
           notes: ex.notes ?? undefined,
+          superset_group: ex.superset_group ?? undefined,
           is_section_header: ex.is_section_header || undefined,
         }))
 

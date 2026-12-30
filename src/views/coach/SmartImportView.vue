@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount, onUnmounted } from 'vue'
-import type { ImportBlock, ImportWeek, PlanType, ImportSportCategory, ImportTrainingFocus, PreImportContext, ImportClassification, PreparedContent, CoachResolutions } from '@/types/import'
+import { ref, shallowRef, computed, watch, onBeforeUnmount, onUnmounted } from 'vue'
+import type { ImportBlock, ImportWeek, ImportWorkout, PlanType, ImportSportCategory, ImportTrainingFocus, PreImportContext, ImportClassification, PreparedContent, CoachResolutions } from '@/types/import'
 import { PLAN_TYPE_LABELS, PLAN_TYPE_DESCRIPTIONS, IMPORT_SPORT_OPTIONS, IMPORT_FOCUS_OPTIONS, IMPORT_PLAN_TYPE_OPTIONS } from '@/types/import'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { importProgram, classifyImport, saveImportedProgram, saveImportedWorkout, getImportHistory, cancelActiveImport, getCachedImportResult } from '@/services/aiImport'
@@ -11,6 +11,11 @@ import { useAuthStore } from '@/stores/auth'
 import { AI_CONFIG } from '@/config/ai'
 import Toast from '@/components/ui/Toast.vue'
 import ImportClassificationPreview from '@/components/planner/ImportClassificationPreview.vue'
+import SheetColumnMatcher from '@/components/planner/SheetColumnMatcher.vue'
+import { isSheetFile, readSheets, type Sheet } from '@/services/sheetImport/readSheets'
+import type { ImportIssue } from '@/services/sheetImport/buildProgram'
+import { getAbbreviationMap } from '@/services/coachAbbreviations'
+import { prescriptionText } from '@/utils/prescription'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -34,8 +39,20 @@ const historyRecord = ref<ImportHistoryRecord | null>(null)
 const error = ref<string | null>(null)
 const importHistory = ref<ImportHistoryRecord[]>([])
 
-// Two-step flow: classify → preview → extract
-const importStep = ref<'upload' | 'classify_preview' | 'extract_preview'>('upload')
+// Spreadsheets are read by code: match columns → review → save. No AI call.
+const sheets = shallowRef<Sheet[]>([])
+const glossary = ref<Record<string, string>>({})
+const sheetIssues = ref<ImportIssue[]>([])
+const isSheet = computed(() => !!file.value && isSheetFile(file.value.name))
+const showAllWeeks = ref(false)
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const workoutSummary = (w: ImportWorkout) => {
+  const n = (w.exercises ?? []).filter(e => !e.is_section_header).length
+  return [WEEKDAYS[w.dayOfWeek - 1], `${n} exercise${n === 1 ? '' : 's'}`].filter(Boolean).join(', ')
+}
+
+// PDFs and images: classify → preview → extract
+const importStep = ref<'upload' | 'match_columns' | 'classify_preview' | 'extract_preview'>('upload')
 const classificationResult = ref<ImportClassification | null>(null)
 
 // v34: Cached file parse result — shared between classify and extract
@@ -191,6 +208,7 @@ const uniqueExerciseEntries = computed<UniqueExerciseEntry[]>(() => {
         const workout = week.workouts[woi]
         for (let ei = 0; ei < (workout.exercises ?? []).length; ei++) {
           const ex = workout.exercises[ei]
+          if (!ex || ex.is_section_header) continue
           const rawName = ex.raw_name || ex.name
           const aiName = ex.name
           const existing = entryMap.get(rawName)
@@ -532,8 +550,36 @@ const buildPreImportContext = (): PreImportContext => {
   return context
 }
 
+/** Spreadsheet step 1: read the file and let the coach match its columns */
+const openSheet = async (f: File) => {
+  error.value = null
+  if (f.size > AI_CONFIG.import.maxFileSize) {
+    error.value = `This file is over ${AI_CONFIG.import.maxFileSize / 1024 / 1024}MB.`
+    return
+  }
+  try {
+    const read = readSheets(await f.arrayBuffer(), f.name)
+    if (!read.length) throw new Error('empty')
+    glossary.value = authStore.user?.id ? await getAbbreviationMap(authStore.user.id) : {}
+    sheets.value = read
+    importStep.value = 'match_columns'
+  } catch (err) {
+    console.error('[SheetImport] Could not read file:', err)
+    error.value = 'This spreadsheet is empty or could not be opened. If it has a password, remove it and try again.'
+  }
+}
+
+/** Spreadsheet step 2: columns matched → the same review screen as every other import */
+const handleSheetConfirm = (result: ImportResult, issues: ImportIssue[]) => {
+  sheetIssues.value = issues
+  historyRecord.value = null
+  importResult.value = result
+  importStep.value = 'extract_preview'
+  window.scrollTo({ top: 0 })
+}
+
 /**
- * Step 1: Prepare file + classify to detect mesocycle structure.
+ * Step 1 (PDFs and images): Prepare file + classify to detect mesocycle structure.
  * File is parsed ONCE and cached for reuse in the extract step.
  * If mesocycle detected → show classification preview.
  * If standalone sessions or classify fails → fall through to direct extract.
@@ -541,6 +587,7 @@ const buildPreImportContext = (): PreImportContext => {
 const handleImport = async () => {
   console.log('[SmartImport] handleImport called, file=', file.value?.name, 'isProcessing=', isProcessing.value)
   if (!file.value || isProcessing.value) return
+  if (isSheet.value) return openSheet(file.value)
 
   isProcessing.value = true
   error.value = null
@@ -780,6 +827,9 @@ const handleCancel = () => {
   cachedPreparedContent.value = null
   cachedAuthData = null
   importStep.value = 'upload'
+  sheets.value = []
+  sheetIssues.value = []
+  showAllWeeks.value = false
   error.value = null
   processingStage.value = 'uploading'
   selectedPlanType.value = 'block_plan'
@@ -839,7 +889,7 @@ const statusIcon = (status: string) => {
           </button>
           <div>
             <h1 class="text-xl font-bold text-gray-900">Smart Import</h1>
-            <p class="text-sm text-gray-500">Upload training programs for AI extraction</p>
+            <p class="text-sm text-gray-500">Bring your training programs into CoachHub</p>
           </div>
         </div>
       </div>
@@ -848,8 +898,20 @@ const statusIcon = (status: string) => {
     <div class="max-w-5xl mx-auto px-4 md:px-6 py-6 space-y-6">
       <!-- Import Card -->
       <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <!-- Spreadsheet: match columns -->
+        <div v-if="importStep === 'match_columns'" class="p-4 sm:p-6">
+          <SheetColumnMatcher
+            :sheets="sheets"
+            :file-name="file?.name ?? ''"
+            :coach-id="authStore.user?.id ?? ''"
+            :glossary="glossary"
+            @confirm="handleSheetConfirm"
+            @cancel="handleCancel"
+          />
+        </div>
+
         <!-- Classification Preview (step 2: coach reviews mesocycle detection) -->
-        <div v-if="classificationResult && importStep === 'classify_preview'" class="p-6">
+        <div v-else-if="classificationResult && importStep === 'classify_preview'" class="p-6">
           <ImportClassificationPreview
             :classification="classificationResult"
             :disabled="isProcessing"
@@ -904,8 +966,15 @@ const statusIcon = (status: string) => {
             </div>
             <p class="text-lg font-medium text-gray-700 mb-1">Drop your file here or click to browse</p>
             <p class="text-sm text-gray-500 mb-3">
-              Well-structured Excel, CSV, PDF &amp; images (max {{ AI_CONFIG.import.maxFileSize / 1024 / 1024 }}MB)
+              Excel, CSV, PDF or image (max {{ AI_CONFIG.import.maxFileSize / 1024 / 1024 }}MB)
             </p>
+
+            <a
+              href="/templates/import-template.xlsx"
+              download="CoachHub-Import-Template.xlsx"
+              class="inline-flex items-center gap-1.5 mb-4 text-sm font-medium text-summit-600 hover:text-summit-700 bg-summit-50 px-4 py-2 rounded-lg hover:bg-summit-100 transition-colors"
+              @click.stop
+            >Download the template</a>
 
             <!-- How Smart Import Works (collapsible) -->
             <div class="text-left max-w-md mx-auto">
@@ -923,7 +992,8 @@ const statusIcon = (status: string) => {
                 <div>
                   <p class="font-semibold text-gray-700 mb-1.5">What imports well</p>
                   <ul class="list-disc list-inside space-y-1 text-gray-500">
-                    <li>Well-labeled spreadsheets with clear <strong>week</strong>, <strong>day</strong>, and <strong>session</strong> headers</li>
+                    <li>Any spreadsheet with <strong>one exercise per row</strong>: you tell us what each column means, and we remember it</li>
+                    <li>The CoachHub template, which needs no matching</li>
                     <li>Clean PDFs or images of training plans with readable text</li>
                     <li>Block plans, season plans, and single session formats</li>
                   </ul>
@@ -933,8 +1003,7 @@ const statusIcon = (status: string) => {
                 <div>
                   <p class="font-semibold text-gray-700 mb-1.5">Abbreviations &amp; Glossary</p>
                   <ul class="list-disc list-inside space-y-1 text-gray-500">
-                    <li>Write programs in shorthand &mdash; Smart Import auto-detects abbreviations</li>
-                    <li>Review AI interpretations after import and correct any mistakes</li>
+                    <li>Write programs in shorthand, then give the full names after import</li>
                     <li>Check <strong>"Keep"</strong> to preserve your shorthand as a coach alias &mdash; athletes always see the full exercise name</li>
                     <li>Your corrections are saved to a <strong>personal glossary</strong> that improves every future import</li>
                   </ul>
@@ -942,17 +1011,7 @@ const statusIcon = (status: string) => {
 
                 <!-- Actions -->
                 <div class="pt-1 flex items-center gap-3 flex-wrap">
-                  <a
-                    href="/templates/import-template.xlsx"
-                    download="CoachHub-Import-Template.xlsx"
-                    class="inline-flex items-center gap-1.5 text-xs font-medium text-summit-600 hover:text-summit-700 bg-summit-50 px-3 py-1.5 rounded-lg hover:bg-summit-100 transition-colors"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    Download template
-                  </a>
-                  <router-link to="/coach/philosophy" class="text-xs text-gray-500 hover:text-summit-600 font-medium transition-colors">
+<router-link to="/coach/philosophy" class="text-xs text-gray-500 hover:text-summit-600 font-medium transition-colors">
                     Manage glossary &rarr;
                   </router-link>
                 </div>
@@ -995,7 +1054,7 @@ const statusIcon = (status: string) => {
           </div>
 
           <!-- Pre-Import Context Dropdowns -->
-          <div v-if="file && !isProcessing && !importResult" class="space-y-3">
+          <div v-if="file && !isSheet && !isProcessing && !importResult" class="space-y-3">
             <p class="text-xs text-gray-500">Optional: tell us about this file to improve AI accuracy</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -1080,7 +1139,7 @@ const statusIcon = (status: string) => {
               class="flex-1 bg-summit-600 text-white px-6 py-3 rounded-xl font-medium
                 hover:bg-summit-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {{ isProcessing ? 'Processing...' : 'Import Program' }}
+              {{ isProcessing ? 'Processing...' : isSheet ? 'Match columns' : 'Import Program' }}
             </button>
             <button
               v-if="file"
@@ -1107,8 +1166,8 @@ const statusIcon = (status: string) => {
               </svg>
             </div>
             <div>
-              <h2 class="text-lg font-bold text-gray-900">Import Successful</h2>
-              <p class="text-sm text-gray-600">Review the extracted program before saving</p>
+              <h2 class="text-lg font-bold text-gray-900">Review your program</h2>
+              <p class="text-sm text-gray-600">Nothing is saved until you confirm</p>
             </div>
           </div>
 
@@ -1122,13 +1181,13 @@ const statusIcon = (status: string) => {
               <p class="text-xs text-gray-500 mb-1">Duration</p>
               <p class="font-semibold text-gray-900 text-sm">{{ importResult.durationWeeks }} weeks</p>
             </div>
-            <div class="bg-gray-50 rounded-lg p-3">
+            <div v-if="importResult.periodization" class="bg-gray-50 rounded-lg p-3">
               <p class="text-xs text-gray-500 mb-1">Periodization</p>
               <p class="font-semibold text-gray-900 text-sm capitalize">{{ importResult.periodization }}</p>
             </div>
-            <div class="bg-gray-50 rounded-lg p-3">
+            <div v-if="importResult.sport" class="bg-gray-50 rounded-lg p-3">
               <p class="text-xs text-gray-500 mb-1">Sport</p>
-              <p class="font-semibold text-gray-900 text-sm">{{ importResult.sport || 'Not detected' }}</p>
+              <p class="font-semibold text-gray-900 text-sm">{{ importResult.sport }}</p>
             </div>
           </div>
 
@@ -1189,6 +1248,16 @@ const statusIcon = (status: string) => {
             </div>
           </div>
 
+          <!-- Spreadsheet: what was repaired or left out -->
+          <div v-if="sheetIssues.length" class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <p class="text-sm font-medium text-amber-800">Check these against your file</p>
+            <ul class="mt-1 space-y-1 text-xs text-amber-800 list-disc list-inside">
+              <li v-for="issue in sheetIssues" :key="issue.message">
+                {{ issue.message }} ({{ issue.rows[0]?.startsWith('week') ? '' : 'row ' }}{{ issue.rows.join(', ') }}).
+              </li>
+            </ul>
+          </div>
+
           <!-- Bulk Exercise Name Review -->
           <div v-if="uniqueExerciseEntries.length > 0" class="bg-white border border-gray-200 rounded-xl overflow-hidden">
             <!-- Header -->
@@ -1206,14 +1275,14 @@ const statusIcon = (status: string) => {
                 </span>
               </div>
               <p class="text-[11px] text-gray-500 mt-1.5 leading-tight">
-                Coach Name = your shorthand. AI Interpretation = the full exercise name. Type a correction if AI got it wrong. Check "Keep" to preserve your shorthand as an alias — athletes always see the full name.
+                Athletes see the full name. Type a correction where it's wrong or still in shorthand, and we'll use it next time too. Tick "Keep" to keep your shorthand as an alias.
               </p>
             </div>
 
             <!-- Column headers (visible on sm+) -->
             <div class="hidden sm:grid sm:grid-cols-[minmax(80px,1fr)_minmax(100px,1.5fr)_minmax(100px,1.5fr)_36px] gap-2 px-4 py-2 bg-gray-50 border-b border-gray-100 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
               <span>Coach Name</span>
-              <span>AI Interpretation</span>
+              <span>Full name</span>
               <span>Your Correction</span>
               <span class="text-center" title="Keep shorthand as alias (athletes see full name)">Keep</span>
             </div>
@@ -1373,7 +1442,7 @@ const statusIcon = (status: string) => {
                   Preview — {{ previewBlocks.length }} {{ previewBlocks.length === 1 ? 'block' : 'blocks' }}, {{ totalPreviewWeeks }} weeks
                 </template>
               </h3>
-              <p class="text-xs text-gray-500">Click workouts to review & edit exercise names</p>
+              <p class="text-xs text-gray-500">Open a session to check it</p>
             </div>
 
             <!-- ===== SINGLE SESSION PREVIEW ===== -->
@@ -1396,22 +1465,17 @@ const statusIcon = (status: string) => {
                       <div
                         v-for="(exercise, ei) in (workout.exercises ?? [])"
                         :key="`${bi}-${wi}-${woi}-${ei}`"
-                        class="flex items-center gap-2"
+                        class="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap"
                       >
                         <span class="text-[10px] text-gray-400 w-4 text-right shrink-0">{{ ei + 1 }}</span>
                         <input
                           v-model="exercise.name"
-                          class="flex-1 text-xs px-2 py-1 border rounded-md focus:outline-none focus:ring-1 focus:ring-summit-400 transition-colors"
+                          class="flex-1 min-w-0 text-xs px-2 py-1 border rounded-md focus:outline-none focus:ring-1 focus:ring-summit-400 transition-colors"
                           :class="originalExerciseNames.get(`${bi}-${wi}-${woi}-${ei}`) !== exercise.name
                             ? 'bg-amber-50 border-amber-300 text-amber-900'
                             : 'border-gray-200 bg-white text-gray-700'"
                         />
-                        <span v-if="exercise.sets || exercise.reps" class="text-[10px] text-gray-400 whitespace-nowrap shrink-0">
-                          {{ exercise.sets ? exercise.sets + '×' : '' }}{{ exercise.reps || '' }}
-                        </span>
-                        <span v-if="exercise.weight" class="text-[10px] text-gray-400 whitespace-nowrap shrink-0">
-                          {{ exercise.weight }}
-                        </span>
+                        <span v-if="!exercise.is_section_header" class="w-full pl-6 text-[11px] text-gray-500 sm:w-auto sm:max-w-[50%] sm:pl-0 sm:text-right">{{ prescriptionText(exercise) }}</span>
                       </div>
                     </div>
                   </div>
@@ -1498,7 +1562,7 @@ const statusIcon = (status: string) => {
                   <span class="text-xs text-gray-400">{{ (block.weeks ?? []).length }} weeks</span>
                 </div>
                 <!-- Show first 2 weeks of each block -->
-                <div v-for="(week, wi) in (block.weeks ?? []).slice(0, 2)" :key="`${bi}-${week.weekNumber}`" class="border border-gray-200 rounded-lg p-3">
+                <div v-for="(week, wi) in (block.weeks ?? []).slice(0, showAllWeeks ? undefined : 2)" :key="`${bi}-${week.weekNumber}`" class="border border-gray-200 rounded-lg p-3">
                   <p class="font-medium text-gray-900 text-sm mb-2">
                     Week {{ week.weekNumber }}{{ week.name ? ': ' + week.name : '' }}
                   </p>
@@ -1511,7 +1575,7 @@ const statusIcon = (status: string) => {
                       >
                         <div class="flex-1 min-w-0">
                           <p class="text-sm font-medium text-gray-700">{{ workout.name }}</p>
-                          <p class="text-xs text-gray-500">{{ (workout.exercises ?? []).length }} exercises</p>
+                          <p class="text-xs text-gray-500">{{ workoutSummary(workout) }}</p>
                         </div>
                         <!-- Library toggle -->
                         <button
@@ -1542,33 +1606,33 @@ const statusIcon = (status: string) => {
                         <div
                           v-for="(exercise, ei) in (workout.exercises ?? [])"
                           :key="`${bi}-${wi}-${woi}-${ei}`"
-                          class="flex items-center gap-2"
+                          class="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap"
                         >
                           <span class="text-[10px] text-gray-400 w-4 text-right shrink-0">{{ ei + 1 }}</span>
                           <input
                             v-model="exercise.name"
-                            class="flex-1 text-xs px-2 py-1 border rounded-md focus:outline-none focus:ring-1 focus:ring-summit-400 transition-colors"
+                            class="flex-1 min-w-0 text-xs px-2 py-1 border rounded-md focus:outline-none focus:ring-1 focus:ring-summit-400 transition-colors"
                             :class="originalExerciseNames.get(`${bi}-${wi}-${woi}-${ei}`) !== exercise.name
                               ? 'bg-amber-50 border-amber-300 text-amber-900'
                               : 'border-gray-200 bg-white text-gray-700'"
                           />
-                          <span v-if="exercise.sets || exercise.reps" class="text-[10px] text-gray-400 whitespace-nowrap shrink-0">
-                            {{ exercise.sets ? exercise.sets + '×' : '' }}{{ exercise.reps || '' }}
-                          </span>
-                          <span v-if="exercise.distance_meters" class="text-[10px] text-gray-400 whitespace-nowrap shrink-0">
-                            {{ exercise.distance_meters }}m
-                          </span>
-                          <span v-if="exercise.duration_seconds" class="text-[10px] text-gray-400 whitespace-nowrap shrink-0">
-                            {{ exercise.duration_seconds }}s
+                          <span v-if="!exercise.is_section_header" class="w-full pl-6 text-[11px] text-gray-500 sm:w-auto sm:max-w-[50%] sm:pl-0 sm:text-right">
+                            {{ prescriptionText(exercise) }}
+                            <span v-if="exercise.notes" class="block text-gray-400">{{ exercise.notes }}</span>
                           </span>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <p v-if="(block.weeks ?? []).length > 2" class="text-xs text-gray-500 text-center">
-                  + {{ (block.weeks ?? []).length - 2 }} more weeks in this block
-                </p>
+                <button
+                  v-if="(block.weeks ?? []).length > 2 && !showAllWeeks"
+                  type="button"
+                  class="w-full py-2 text-xs font-medium text-summit-600 hover:text-summit-700"
+                  @click="showAllWeeks = true"
+                >
+                  Show {{ (block.weeks ?? []).length - 2 }} more {{ block.weeks.length === 3 ? 'week' : 'weeks' }} in this block
+                </button>
               </div>
             </template>
           </div>

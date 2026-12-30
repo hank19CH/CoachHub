@@ -163,7 +163,8 @@ export interface ImportBlock {
 export interface ImportResult {
   programName: string
   durationWeeks: number
-  periodization: 'linear' | 'undulating' | 'block' | 'conjugate' | 'mixed'
+  startDate?: string      // YYYY-MM-DD; the plan starts on the Monday of this week (default: next Monday)
+  periodization?: 'linear' | 'undulating' | 'block' | 'conjugate' | 'mixed'
   sport?: string
   blocks: ImportBlock[]   // primary: blocks containing weeks
   weeks?: ImportWeek[]    // backward compat: cached results from old flat format
@@ -201,6 +202,7 @@ export interface ImportExercise {
   rpe?: number // rate of perceived exertion 1-10
   category?: string // movement category (sprint, drill, interval, compound_lift, etc.)
   notes?: string
+  superset_group?: string // exercises sharing a letter are done together (A1 + A2)
   is_section_header?: boolean // true = visual section divider, not an exercise
 }
 
