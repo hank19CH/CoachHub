@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { functionError } from '@/utils/functionError'
 import { athleteHistoryService } from './athleteHistory'
 import { adaptiveService, type AdaptiveSuggestion } from './adaptive'
 import { getCoachMethodologyMatches } from './methodologyDetection'
@@ -94,7 +95,7 @@ export const aiPeriodizationService = {
           tier: 2,
           plan: null,
           rawText: null,
-          error: error.message || 'AI service error',
+          error: await functionError(error),
         }
       }
 
@@ -167,7 +168,7 @@ export const aiPeriodizationService = {
           tier: 3,
           plan: null,
           rawText: null,
-          error: error.message || 'AI service error',
+          error: await functionError(error),
         }
       }
 
@@ -250,7 +251,7 @@ export const aiPeriodizationService = {
           success: false,
           session: null,
           rawText: null,
-          error: error.message || 'AI service error',
+          error: await functionError(error),
         }
       }
 

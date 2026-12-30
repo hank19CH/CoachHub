@@ -958,8 +958,13 @@ Subgroups within a team (e.g., "Sprinters", "Distance").
 
 ## Domain: Smart Import & Philosophy
 
+### `ai_imports`
+One row per file read by the smart-import Edge Function. Coaches can read their own rows; only the server writes them.
+Limit: 5 a month per coach (`ai_import_limit()`), taken by `start_ai_import()`; the app reads `my_ai_imports()`.
+Columns and rules: `supabase/migrations/20270105_ai_imports.sql`.
+
 ### `import_history`
-Log of all file imports processed by the smart-import Edge Function.
+Not used since `ai_imports` replaced it (migration 20270105). Log of file imports by the earlier smart-import versions.
 
 | Column | Type | Nullable | Default | Notes |
 |--------|------|----------|---------|-------|

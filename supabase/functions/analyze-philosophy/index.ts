@@ -1,11 +1,10 @@
 // Supabase Edge Function: analyze-philosophy
-// Uses Anthropic Claude Sonnet to analyze a coach's programming patterns
+// Uses Claude Sonnet to analyze a coach's programming patterns
 // Detects periodization style, exercise preferences, and generates insights
 
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')
-const CLAUDE_MODEL = 'claude-sonnet-4-5-20250929'
+import { json } from '../_shared/cors.ts'
+import { askClaude, ClaudeError, findJsonObject } from '../_shared/claude.ts'
 
 Deno.serve(async (req) => {
   try {
@@ -44,18 +43,12 @@ Deno.serve(async (req) => {
       )
 
       if (!coachId) {
-        return new Response(JSON.stringify({ error: 'Missing coachId for server call' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return json({ error: 'Missing coachId for server call' }, 400)
       }
     } else {
       // User-initiated call via frontend (JWT auth)
       if (!authHeader) {
-        return new Response(JSON.stringify({ error: 'Missing authorization header' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return json({ error: 'Missing authorization header' }, 401)
       }
 
       supabaseClient = createClient(
@@ -70,25 +63,12 @@ Deno.serve(async (req) => {
       } = await supabaseClient.auth.getUser()
 
       if (userError || !user) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return json({ error: 'Unauthorized' }, 401)
       }
 
       if (coachId !== user.id) {
-        return new Response(JSON.stringify({ error: 'Cannot analyze another coach\'s philosophy' }), {
-          status: 403,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return json({ error: 'Cannot analyze another coach\'s philosophy' }, 403)
       }
-    }
-
-    if (!ANTHROPIC_API_KEY) {
-      return new Response(JSON.stringify({ error: 'ANTHROPIC_API_KEY not configured' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
     }
 
     // Fetch all programs with nested structure
@@ -122,17 +102,11 @@ Deno.serve(async (req) => {
 
     if (programsError) {
       console.error('Error fetching programs:', programsError)
-      return new Response(JSON.stringify({ error: 'Failed to fetch programs' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return json({ error: 'Failed to fetch programs' }, 500)
     }
 
     if (!programs || programs.length === 0) {
-      return new Response(JSON.stringify({ error: 'No programs found for analysis' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return json({ error: 'No programs found for analysis' }, 400)
     }
 
     // Truncate program data if too large (keep within token limits)
@@ -142,21 +116,13 @@ Deno.serve(async (req) => {
       : programSummary
 
     // Call Claude API for analysis
-    const anthropicResponse = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'anthropic-version': '2023-06-01',
-        'x-api-key': ANTHROPIC_API_KEY,
-      },
-      body: JSON.stringify({
-        model: CLAUDE_MODEL,
-        max_tokens: 4000,
-        system: `You are a sports science analyst specializing in periodization and program design. Analyze the coach's program library and identify their coaching philosophy. Output ONLY valid JSON matching the requested schema. Never include markdown, code blocks, or explanations.`,
-        messages: [
-          {
-            role: 'user',
-            content: `Analyze these ${programs.length} training programs and extract the coaching philosophy.
+    const answer = await askClaude({
+      maxTokens: 8000,
+      system: `You are a sports science analyst specializing in periodization and program design. Analyze the coach's program library and identify their coaching philosophy. Output ONLY valid JSON matching the requested schema. Never include markdown, code blocks, or explanations.`,
+      messages: [
+        {
+          role: 'user',
+          content: `Analyze these ${programs.length} training programs and extract the coaching philosophy.
 
 Program data:
 ${truncatedSummary}
@@ -195,47 +161,12 @@ Analysis guidelines:
 - Frequency = how often an exercise appears across all programs (0.0-1.0)
 - Movement patterns: classify exercises into squat/hinge/push/pull/carry categories
 - Recommendations should be specific and actionable, based on gaps or imbalances you detect`,
-          },
-        ],
-      }),
+        },
+      ],
     })
 
-    if (!anthropicResponse.ok) {
-      const errorText = await anthropicResponse.text()
-      console.error('Anthropic API error:', errorText)
-      return new Response(JSON.stringify({ error: `AI analysis failed: ${anthropicResponse.status}` }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-
-    const aiData = await anthropicResponse.json()
-    const textContent = aiData.content?.find((c: any) => c.type === 'text')
-
-    if (!textContent) {
-      return new Response(JSON.stringify({ error: 'No text content in AI response' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-
-    // Extract JSON from response
-    let jsonText = textContent.text.trim()
-    const codeBlockMatch = jsonText.match(/```(?:json)?\n?([\s\S]*?)\n?```/)
-    if (codeBlockMatch) {
-      jsonText = codeBlockMatch[1].trim()
-    }
-
-    let analysisResult
-    try {
-      analysisResult = JSON.parse(jsonText)
-    } catch (parseError) {
-      console.error('Failed to parse philosophy analysis:', jsonText.substring(0, 500))
-      return new Response(JSON.stringify({ error: 'Failed to parse AI analysis response' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
+    const analysisResult = findJsonObject(answer.text)
+    if (!analysisResult) return json({ error: 'The AI did not give a usable answer. Try again.' }, 502)
 
     // Upsert coach_philosophy record
     const { data: savedPhilosophy, error: saveError } = await supabaseClient
@@ -263,10 +194,7 @@ Analysis guidelines:
 
     if (saveError) {
       console.error('Error saving philosophy:', saveError)
-      return new Response(JSON.stringify({ error: 'Failed to save analysis results' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return json({ error: 'Failed to save analysis results' }, 500)
     }
 
     // Log to ai_plan_logs
@@ -276,25 +204,18 @@ Analysis guidelines:
       action: isServerMode ? 'auto_analyze_philosophy' : 'analyze_philosophy',
       prompt: `Philosophy analysis for ${programs.length} programs${isServerMode ? ' (auto-triggered)' : ''}`,
       response: JSON.stringify(analysisResult).substring(0, 5000),
-      model: CLAUDE_MODEL,
-      tokens_used: (aiData.usage?.input_tokens || 0) + (aiData.usage?.output_tokens || 0),
+      model: answer.model,
+      tokens_used: answer.inputTokens + answer.outputTokens,
     } as any)
 
-    return new Response(JSON.stringify({
+    return json({
       success: true,
       philosophy: savedPhilosophy,
-      usage: aiData.usage,
-    }), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
+      usage: { input_tokens: answer.inputTokens, output_tokens: answer.outputTokens },
     })
   } catch (error) {
+    if (error instanceof ClaudeError) return json({ error: error.message }, error.status)
     console.error('analyze-philosophy error:', error)
-    return new Response(JSON.stringify({ error: error.message || 'Internal server error' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return json({ error: 'Something went wrong. Try again.' }, 500)
   }
 })

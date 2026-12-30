@@ -1,32 +1,20 @@
 // Supabase Edge Function: generate-plan
-// Uses Anthropic Claude Sonnet for AI-powered training plan generation and modification
+// Uses Claude Sonnet for AI-powered training plan generation and modification
 // Tier 2: Modify existing plans | Tier 3: Generate new plans from scratch
 
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY')
-const CLAUDE_MODEL = 'claude-sonnet-4-5-20250929'
+import { corsPreflightResponse, json } from '../_shared/cors.ts'
+import { askClaude, ClaudeError, findJsonObject, withHistory } from '../_shared/claude.ts'
 
 Deno.serve(async (req) => {
   try {
     // CORS headers
-    if (req.method === 'OPTIONS') {
-      return new Response('ok', {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'POST',
-          'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-        },
-      })
-    }
+    if (req.method === 'OPTIONS') return corsPreflightResponse()
 
     // JWT verification
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'Missing authorization header' }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return json({ error: 'Missing authorization header' }, 401)
     }
 
     const supabaseClient = createClient(
@@ -41,10 +29,7 @@ Deno.serve(async (req) => {
     } = await supabaseClient.auth.getUser()
 
     if (userError || !user) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return json({ error: 'Unauthorized' }, 401)
     }
 
     // Parse request body
@@ -52,7 +37,6 @@ Deno.serve(async (req) => {
     const {
       tier,
       planId,
-      coachId,
       existingPlan,
       modificationRequest,
       coachPrompt,
@@ -67,13 +51,6 @@ Deno.serve(async (req) => {
       injuries,
       conversationHistory,
     } = body
-
-    if (!ANTHROPIC_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: 'ANTHROPIC_API_KEY not configured' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      )
-    }
 
     // Build prompt based on tier
     let prompt = ''
@@ -166,103 +143,33 @@ Create ${Math.ceil((durationWeeks || 12) / 4)} blocks with appropriate progressi
 Return ONLY valid JSON, no markdown formatting.`
     }
 
-    // Build messages array with conversation history for multi-turn context
-    const messages: { role: string; content: string }[] = []
+    const answer = await askClaude({ messages: withHistory(conversationHistory, prompt), maxTokens: 16000 })
 
-    // Add prior conversation history (last 10 messages to stay within context limits)
-    if (conversationHistory?.length) {
-      const recentHistory = conversationHistory.slice(-10)
-      for (const msg of recentHistory) {
-        messages.push({ role: msg.role, content: msg.content })
-      }
-    }
-
-    // Add the current prompt as the final user message
-    messages.push({ role: 'user', content: prompt })
-
-    // Call Anthropic Claude API
-    const claudeResponse = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: CLAUDE_MODEL,
-        max_tokens: 4096,
-        temperature: 0.7,
-        messages,
-      }),
-    })
-
-    if (!claudeResponse.ok) {
-      const errorText = await claudeResponse.text()
-      console.error('Claude API error:', errorText)
-      return new Response(
-        JSON.stringify({ error: 'AI service error', details: errorText }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      )
-    }
-
-    const claudeData = await claudeResponse.json()
-    const rawText = claudeData.content?.[0]?.text || ''
-
-    // Parse JSON from response (strip markdown if present)
-    let planJson: any
-    try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/)
-      if (jsonMatch) {
-        planJson = JSON.parse(jsonMatch[0])
-      } else {
-        planJson = JSON.parse(rawText)
-      }
-    } catch (e) {
-      console.error('Failed to parse AI response:', rawText)
-      return new Response(
-        JSON.stringify({ error: 'Failed to parse AI response', rawText }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      )
-    }
+    // No plan means Claude asked the coach a question or replied in another shape: the app shows rawText
+    const plan = findJsonObject(answer.text)
 
     // Log to ai_plan_logs
     if (planId) {
       await supabaseClient.from('ai_plan_logs').insert({
         plan_id: planId,
-        coach_id: coachId,
+        coach_id: user.id,
         tier,
         action: tier === 2 ? 'modify' : 'generate',
         prompt: prompt.substring(0, 2000),
-        response: rawText.substring(0, 2000),
-        model: CLAUDE_MODEL,
-        tokens_used: (claudeData.usage?.input_tokens || 0) + (claudeData.usage?.output_tokens || 0),
+        response: answer.text.substring(0, 2000),
+        model: answer.model,
+        tokens_used: answer.inputTokens + answer.outputTokens,
       })
     }
 
-    return new Response(
-      JSON.stringify({
-        plan: planJson,
-        rawText,
-        usage: {
-          input_tokens: claudeData.usage?.input_tokens || 0,
-          output_tokens: claudeData.usage?.output_tokens || 0,
-        },
-      }),
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-      }
-    )
+    return json({
+      plan,
+      rawText: answer.text,
+      usage: { input_tokens: answer.inputTokens, output_tokens: answer.outputTokens },
+    })
   } catch (error) {
-    console.error('Edge function error:', error)
-    return new Response(
-      JSON.stringify({ error: error.message || 'Internal server error' }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    )
+    if (error instanceof ClaudeError) return json({ error: error.message }, error.status)
+    console.error('generate-plan error:', error)
+    return json({ error: 'Something went wrong. Try again.' }, 500)
   }
 })

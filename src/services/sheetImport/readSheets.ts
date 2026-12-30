@@ -23,6 +23,8 @@ export interface Sheet {
   name: string
   /** rows[0] is row 1 of the sheet */
   rows: SheetRow[]
+  /** How to name each row to the coach when the file has no row numbers (PDFs and photos) */
+  rowNames?: string[]
 }
 
 const SHEET_FILE = /\.(xlsx|xls|csv)$/i
