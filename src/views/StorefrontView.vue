@@ -176,7 +176,7 @@ async function message() {
         <div v-if="video" :class="!(coach.about || coach.bio || coach.qualifications || website) && 'md:col-span-2'">
           <a v-if="video.kind === 'link'" :href="video.src" target="_blank" rel="noopener noreferrer" class="btn-secondary min-h-[44px]">Watch {{ coach.display_name }}’s video</a>
           <div v-else class="aspect-video rounded-2xl overflow-hidden bg-black">
-            <iframe v-if="video.kind === 'embed'" :src="video.src" :title="`Video from ${coach.display_name}`" class="w-full h-full" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+            <iframe v-if="video.kind === 'embed'" :src="video.src" :title="`Video from ${coach.display_name}`" class="w-full h-full" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
             <video v-else :src="video.src" controls playsinline preload="metadata" class="w-full h-full"></video>
           </div>
         </div>

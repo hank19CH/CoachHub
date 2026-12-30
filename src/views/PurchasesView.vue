@@ -94,7 +94,7 @@ async function message(coachId: string) {
 const isLive = (r: PurchaseRow) => r.status === 'active' || r.status === 'past_due'
 function detail(r: PurchaseRow): string {
   if (r.status === 'past_due') return 'Your last payment didn’t go through. Update your card to keep your place.'
-  if (r.status === 'active' && r.current_period_end) return r.cancel_at_period_end ? `Ends ${shortDate(r.current_period_end)}. You won’t be charged again.` : `Renews ${shortDate(r.current_period_end)}`
+  if (r.status === 'active' && r.current_period_end) return r.cancel_at_period_end ? `${r.ended_by_coach ? 'Your coach has ended this. It stops on' : 'Ends'} ${shortDate(r.current_period_end)}. You won’t be charged again.` : `Renews ${shortDate(r.current_period_end)}`
   if (r.status === 'paid' && r.kind === 'program' && r.start_date) return `Starts the week of ${shortDate(r.start_date)}`
   if (r.status === 'paid' && r.kind === 'service') return r.delivered_at ? `Done ${shortDate(r.delivered_at)}` : r.due_date ? `Due ${shortDate(r.due_date)}` : ''
   return ''
@@ -144,8 +144,8 @@ function detail(r: PurchaseRow): string {
               <button v-if="isLive(r) && r.stripe_customer_id" type="button" :class="[r.status === 'past_due' ? 'btn-primary' : 'btn-secondary', 'min-h-[44px] text-sm']" :disabled="busy === r.id" @click="changeCard(r)">{{ r.status === 'past_due' ? 'Update card' : 'Card and receipts' }}</button>
               <button type="button" class="btn-secondary min-h-[44px] text-sm" @click="message(r.coach_id)">Message</button>
               <button v-if="canReview(r)" type="button" class="btn-secondary min-h-[44px] text-sm" @click="review(r)">{{ r.review ? 'Edit review' : 'Leave a review' }}</button>
-              <button v-if="r.status === 'active' && r.cancel_at_period_end" type="button" class="btn-secondary min-h-[44px] text-sm" :disabled="busy === r.id" @click="act(r.id, () => resumeSubscription(r.id), 'It wasn’t changed. Try again.')">Keep it going</button>
-              <button v-else-if="isLive(r)" type="button" class="min-h-[44px] px-3 text-sm font-semibold text-red-700 hover:bg-red-50 rounded-lg" :disabled="busy === r.id" @click="cancelling = r">Cancel</button>
+              <button v-if="r.status === 'active' && r.cancel_at_period_end && !r.ended_by_coach" type="button" class="btn-secondary min-h-[44px] text-sm" :disabled="busy === r.id" @click="act(r.id, () => resumeSubscription(r.id), 'It wasn’t changed. Try again.')">Keep it going</button>
+              <button v-else-if="isLive(r) && !r.cancel_at_period_end" type="button" class="min-h-[44px] px-3 text-sm font-semibold text-red-700 hover:bg-red-50 rounded-lg" :disabled="busy === r.id" @click="cancelling = r">Cancel</button>
             </div>
           </li>
         </ul>

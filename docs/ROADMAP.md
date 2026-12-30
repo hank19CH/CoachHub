@@ -9,7 +9,7 @@ Set by Henry on 2026-12-30. The sprints below keep their scope; this decides wha
 
 1. **Coach and athlete use** — finish Sprint 14.5, plus: coach feedback visible to athletes, coach videos on exercises (from Sprint 21), Sonnet import, readiness check-in, leave a coach, delete account, error alerts, automatic tests.
 2. **Social** — report and block, comment replies, post editing, interests and suggestions, sharing from coaching with the athlete's agreement, private media. Left for later: phone alerts (they need the final name and icon), reviewing reports in the app, coaches sharing an athlete's result with their agreement.
-3. **Selling programs and services** — Sprint 15 (written on `claude/relaxed-planck-ps3xp9`, not merged), plus one-off services, a landing page, and find-and-apply to a coach.
+3. **Selling programs and services** — Sprint 15 plus one-off services, a coach landing page, find-and-apply to a coach, reviews, refunds and sales totals. Built 2026-12-30; needs Stripe settings and a real test-mode run (see Sprint 15).
 4. **Testing + leaderboards** (Sprints 16–17), then the remaining sprints in their existing order.
 
 **Soft launch** (not live yet; existing data is test data): Henry → 3–5 friend coaches after round 1 → coaches they recommend after round 2 → first 50 coaches after round 3. Details and proposed targets: [build and launch plan](https://claude.ai/artifact/PgbQFpCbPD4Gy6DoUqs8PA).
@@ -36,10 +36,15 @@ Remaining:
 - [ ] xlsx security patch (needs `cdn.sheetjs.com` allowed in the environment, or done locally)
 - [ ] PB notifications ("you hit a PB" / "your athlete hit a PB") — the one missing piece of the habit loop
 
-## Sprint 15 — Coach storefront v1 · ~2 sprints · ✅ built 2026-11-04 (needs deploy + Stripe setup)
-Built: Stripe Connect direct charges (coach = merchant of record, 10% application fee, Stripe fees paid by the coach), coach Store page (payouts onboarding, products, sales + monthly totals), public `/store/:username`, buyer `/purchases` with cancel-at-period-end, webhook fulfilment (roster + whole-program delivery from next Monday / plan link / squad group), revocation on cancel. Buyers must be athlete accounts and take a roster seat (seat-full → checkout blocked, coach notified).
-Also fixed on the way: Publish Week delivered nothing for plan_sessions-based plans.
-Not yet: refunds UI (coaches refund in Stripe), product images, coupons, reviews, retiring the older `programs` system.
+## Sprint 15 — Selling programs and services · ✅ built (storefront 2026-11-04, round 3 on 2026-12-30)
+- **What coaches sell:** programs (one payment), one-off services (one payment, on the coach's to-do list with a due date), coaching and squads (weekly or monthly, optional spots and "apply first").
+- **Money:** Stripe Connect direct charges. The coach is the seller and pays Stripe's fees; CoachHub takes 10%. A refund from the Store gives CoachHub's share back too.
+- **Seats and privacy:** coaching and squads use a roster seat. Programs and services don't, and a program buyer's results stay private from the coach.
+- **Buyers:** need an athlete account, except for one-off services. Purchases shows renewals, cancelling, card and receipts, and reviews.
+- **Coach page** `/store/:username` is public (offers, about, video, qualifications, buyers' reviews). `/coaches` finds a coach by name, place, specialty or sport.
+- **Joining a roster** now needs a valid invite code, an accepted application or a purchase.
+
+Not yet: a run against Stripe's real test mode, product images, coupons, tax/GST handling, retiring the older `programs` system.
 
 **Goal:** a coach sells a program and gets paid.
 
@@ -125,5 +130,5 @@ Notes:
 - ✅ Leaderboards opt-in public; under-18s off public boards without guardian consent
 - ✅ Trial 14 days
 - ⏳ Final name (CoachHub vs Ascend vs other) — blocks the domain and storefront branding, not the build
-- ⏳ Platform fee % on coach sales (Sprint 15)
+- ⏳ Platform fee on coach sales: built at 10%, to be confirmed
 - ⏳ Coach videos + lessons (Sprint 21): build order, which parts are paid, add-on or higher tier, and links only or hosted video

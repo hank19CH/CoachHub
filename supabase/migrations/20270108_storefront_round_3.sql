@@ -52,6 +52,7 @@ alter table public.store_orders
   add column if not exists due_date date,
   add column if not exists delivered_at timestamptz,     -- services: marked by the coach
   add column if not exists stripe_customer_id text,
+  add column if not exists ended_by_coach boolean not null default false, -- the buyer can't undo this one
   add column if not exists fulfilling_at timestamptz;    -- claim, so two Stripe events can't deliver twice
 create index if not exists store_orders_product_idx on public.store_orders (product_id, status);
 
@@ -228,6 +229,17 @@ begin
   values (o.buyer_id, o.coach_id, 'store_delivered', 'store_order', o.id, 'Done: ' || o.title,
           'Your coach has finished this. Tell others how it went with a review.', '/purchases');
 end $$;
+
+-- ─── Delivery: one worker at a time per order ───────────────────────
+-- Stripe can send the same payment twice at once, and the buyer's return does the same work. Whoever
+-- gets the row back delivers; a claim older than two minutes is taken to have crashed. (Not an update
+-- through the API: with an "or" filter PostgREST makes the change but hands back no row.)
+create or replace function public.claim_store_order(p_order_id uuid)
+returns setof store_orders language sql security definer set search_path = public as $$
+  update store_orders set fulfilling_at = now()
+   where id = p_order_id and fulfilled_at is null and (fulfilling_at is null or fulfilling_at < now() - interval '2 minutes')
+  returning *;
+$$;
 
 -- Buyers and sellers (and applicants) can see who they are dealing with, even with a private account.
 create or replace function public.has_store_contact(other_user uuid)
@@ -509,6 +521,8 @@ revoke all on function public.mark_order_delivered(uuid)                 from pu
 revoke all on function public.has_store_contact(uuid)                    from public, anon;
 revoke all on function public.can_join_with_code(uuid, text)             from public, anon;
 revoke all on function public.find_coaches(text, uuid, integer, integer) from public, anon;
+revoke all on function public.claim_store_order(uuid) from public, anon, authenticated;
+grant execute on function public.claim_store_order(uuid) to service_role;
 grant execute on function public.leave_store_review(uuid, integer, text),
   public.apply_to_coach(uuid, uuid, text), public.decide_application(uuid, boolean, text),
   public.withdraw_application(uuid), public.mark_order_delivered(uuid), public.has_store_contact(uuid),

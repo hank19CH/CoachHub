@@ -42,6 +42,10 @@ export async function must(query: any, what: string): Promise<any> {
   return data
 }
 
+/** YYYY-MM-DD as "4 Jan 2027" */
+export const niceDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
 export async function notify(admin: Admin, row: Record<string, unknown>) {
   const { error } = await admin.from('notifications').insert(row)
   if (error) console.error('notify failed:', error.message)
@@ -130,12 +134,7 @@ async function joinRoster(admin: Admin, coachId: string, athleteId: string) {
 export async function fulfilOrder(admin: Admin, orderId: string): Promise<void> {
   // Claim the order, so a second event arriving now can't deliver it again
   const now = new Date()
-  const stale = new Date(now.getTime() - 2 * 60_000).toISOString()
-  const claimed = await must(
-    admin.from('store_orders').update({ fulfilling_at: now.toISOString() })
-      .eq('id', orderId).is('fulfilled_at', null).or(`fulfilling_at.is.null,fulfilling_at.lt.${stale}`).select('*'),
-    'claim order',
-  )
+  const claimed = await must(admin.rpc('claim_store_order', { p_order_id: orderId }), 'claim order')
   const order = claimed?.[0]
   if (!order) {
     const row = await must(admin.from('store_orders').select('fulfilled_at').eq('id', orderId).maybeSingle(), 'order')
@@ -188,7 +187,7 @@ export async function fulfilOrder(admin: Admin, orderId: string): Promise<void> 
     title: missing ? `Sold, but not delivered: ${order.title}` : `New sale: ${order.title}`,
     message: `${buyer?.display_name ?? 'Someone'} bought ${order.title} (${money}).` + (missing
       ? ` We could not find ${missing} it delivers, so send it yourself or refund them.`
-      : order.kind === 'service' ? ` It's on your to-do list${order.due_date ? `, due ${order.due_date}` : ''}.` : ''),
+      : order.kind === 'service' ? ` It's on your to-do list${order.due_date ? `, due ${niceDate(order.due_date)}` : ''}.` : ''),
     action_url: '/coach/store',
   })
   await notify(admin, {
@@ -200,9 +199,9 @@ export async function fulfilOrder(admin: Admin, orderId: string): Promise<void> 
     message: missing
       ? 'Your coach has been asked to set this up for you. You can message them from Purchases.'
       : order.kind === 'program'
-        ? `${delivered} sessions are on your calendar, from the week of ${order.start_date ?? nextMonday(now)}.`
+        ? `${delivered} sessions are on your calendar, from the week of ${niceDate(order.start_date ?? nextMonday(now))}.`
         : order.kind === 'service'
-          ? `Your coach has been told${order.due_date ? `, and aims to finish by ${order.due_date}` : ''}. Message them from Purchases.`
+          ? `Your coach has been told${order.due_date ? `, and aims to finish by ${niceDate(order.due_date)}` : ''}. Message them from Purchases.`
           : order.kind === 'squad'
             ? 'You have joined the squad. Your coach will send your sessions.'
             : 'Your coach has been told and will set up your training.',

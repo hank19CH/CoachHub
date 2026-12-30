@@ -285,12 +285,14 @@ Deno.serve(async (req) => {
       }
 
       if (!['active', 'past_due'].includes(order.status)) return json({ error: 'This subscription has already ended' }, 409)
+      if (action === 'resume' && order.ended_by_coach) return json({ error: 'Your coach ended this subscription. Message them if you want to carry on.' }, 409)
       if (action === 'cancel' && order.status === 'past_due') {
         // Nothing paid for is left to use, so end it now rather than keep retrying the card
         await stripe.subscriptions.cancel(order.stripe_subscription_id, {}, onAccount)
       } else {
         await stripe.subscriptions.update(order.stripe_subscription_id, { cancel_at_period_end: action === 'cancel' }, onAccount)
       }
+      if (action === 'cancel' && isCoach) await must(admin.from('store_orders').update({ ended_by_coach: true }).eq('id', order.id), 'order')
       await applySubscription(stripe, admin, order.stripe_account_id, order.stripe_subscription_id)
       if (action === 'cancel') {
         const { data: me } = await admin.from('profiles').select('display_name').eq('id', user.id).maybeSingle()

@@ -1901,6 +1901,7 @@ export interface Database {
           stripe_subscription_id: string | null
           current_period_end: string | null
           cancel_at_period_end: boolean
+          ended_by_coach: boolean
           fulfilled_at: string | null
           plan_id: string | null
           group_id: string | null
