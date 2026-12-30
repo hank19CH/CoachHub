@@ -12,6 +12,7 @@
  * Code-only extraction (spreadsheetExtractor) removed — deferred to post-beta.
  */
 
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import { AI_CONFIG } from '@/config/ai'
 import type {
@@ -630,8 +631,8 @@ export async function saveImportedProgram(
       name: importData.programName,
       periodization_model: importData.periodization || null,
       status: 'draft',
-      start_date: today.toISOString().split('T')[0],
-      end_date: endDate.toISOString().split('T')[0],
+      start_date: isoDate(today),
+      end_date: isoDate(endDate),
       goal_description: `Imported via Smart Import — ${importData.periodization} periodization`,
       ai_generated: false,
       plan_type: planType,

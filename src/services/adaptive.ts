@@ -1,3 +1,4 @@
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/types/database'
 
@@ -416,7 +417,7 @@ export const adaptiveService = {
     const suggestions: AdaptiveSuggestion[] = []
 
     try {
-      const today = new Date().toISOString().split('T')[0]
+      const today = isoDate(new Date())
 
       const { data: todayLog } = await supabase
         .from('readiness_logs')
@@ -501,7 +502,7 @@ export const adaptiveService = {
       const pending = assignments.filter(a => a.status === 'pending').length
 
       // Check for past-due pending (should have been completed)
-      const today = new Date().toISOString().split('T')[0]
+      const today = isoDate(new Date())
       const pastDue = assignments.filter(a =>
         a.status === 'pending' && a.assigned_date < today
       ).length

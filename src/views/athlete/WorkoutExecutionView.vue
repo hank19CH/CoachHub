@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { completeWorkout } from '@/services/assignments'
 import { assignmentsService } from '@/services/assignments'
 import type { Assignment, Exercise, ExerciseResultData } from '@/services/assignments'
+import { blankRows, leadingInt, logMode, summarize } from '@/utils/setResults'
+import { clearDraft, loadDraft, saveDraft, type ExerciseDraft, type WorkoutDraft } from '@/utils/workoutDraft'
 import ExerciseLogger from '@/components/athlete/ExerciseLogger.vue'
 import RestTimer from '@/components/athlete/RestTimer.vue'
 import WorkoutCompleteModal from '@/components/athlete/WorkoutCompleteModal.vue'
@@ -25,15 +27,18 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 const currentExerciseIndex = ref(0)
-const exerciseResults = ref<(ExerciseResultData | null)[]>([])
-const startTime = ref<Date | null>(null)
+/** Everything logged so far. Stored on the phone at every edit (see utils/workoutDraft). */
+const draft = ref<WorkoutDraft | null>(null)
+/** Results the server flagged as personal bests, known once the session is saved */
+const pbIds = ref<string[]>([])
+const now = ref(Date.now())
 const showRestTimer = ref(false)
 const restDuration = ref(0)
 const showCompleteModal = ref(false)
 const showShareModal = ref(false)
 const completionId = ref<string | null>(null)
 const isSubmitting = ref(false)
-const showExitConfirm = ref(false)
+const showFinishConfirm = ref(false)
 
 // Toast state
 const toastMessage = ref('')
@@ -77,73 +82,70 @@ const currentExercise = computed<Exercise | null>(() => {
   return exercises.value[currentExerciseIndex.value] || null
 })
 
+const entries = computed<(ExerciseDraft | null)[]>(() =>
+  exercises.value.map(ex => draft.value?.exercises[ex.id] ?? null)
+)
+const currentEntry = computed(() => entries.value[currentExerciseIndex.value] ?? null)
+const totalLogged = computed(() => entries.value.filter(e => e?.status === 'logged').length)
+const totalOpen = computed(() => entries.value.filter(e => e?.status === 'open').length)
+
 const progress = computed(() => {
   if (exercises.value.length === 0) return 0
-  // Progress based on logged exercises
-  const logged = exerciseResults.value.filter(r => r !== null).length
-  return Math.round((logged / exercises.value.length) * 100)
+  return Math.round(((exercises.value.length - totalOpen.value) / exercises.value.length) * 100)
 })
 
-const isLastExercise = computed(() => {
-  return currentExerciseIndex.value === exercises.value.length - 1
+const isLastExercise = computed(() => currentExerciseIndex.value === exercises.value.length - 1)
+
+/** Null when a session was picked up again much later, where the elapsed time means nothing */
+const elapsedMinutes = computed<number | null>(() => {
+  if (!draft.value) return null
+  const minutes = Math.max(0, Math.round((now.value - Date.parse(draft.value.startedAt)) / 60000))
+  return minutes <= 360 ? minutes : null
 })
 
-const canGoNext = computed(() => {
-  return exerciseResults.value[currentExerciseIndex.value] !== null
-})
+const clock = setInterval(() => { now.value = Date.now() }, 15000)
+onUnmounted(() => clearInterval(clock))
 
-const totalLogged = computed(() => {
-  return exerciseResults.value.filter(r => r !== null).length
-})
+/** A fresh entry, prefilled with what the coach prescribed */
+function blankEntry(ex: Exercise): ExerciseDraft {
+  return {
+    rows: blankRows(ex),
+    setsCompleted: leadingInt(ex.sets, 1),
+    durationSeconds: ex.duration_seconds,
+    distanceMeters: ex.distance_meters,
+    rpe: null,
+    notes: '',
+    status: 'open',
+  }
+}
 
-const elapsedMinutes = computed(() => {
-  if (!startTime.value) return 0
-  return Math.round((Date.now() - startTime.value.getTime()) / 1000 / 60)
-})
-
-// Load assignment data
 onMounted(async () => {
-  if (!authStore.user?.id) {
+  const athleteId = authStore.user?.id
+  if (!athleteId) {
     router.push('/login')
     return
   }
 
   try {
-    // Fetch today's assignments and find the matching one
-    const today = new Date().toISOString().split('T')[0] as string
-    const assignments = await assignmentsService.fetchAssignmentsForDate(authStore.user!.id, today)
-
-    const found = assignments.find((a: Assignment) => a.id === assignmentId)
+    const found = await assignmentsService.fetchAssignmentById(athleteId, assignmentId)
     if (!found) {
-      // Also check yesterday and tomorrow in case of timezone edge cases
-      const yesterday = new Date()
-      yesterday.setDate(yesterday.getDate() - 1)
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-
-      const [yesterdayAssignments, tomorrowAssignments] = await Promise.all([
-        assignmentsService.fetchAssignmentsForDate(authStore.user!.id, yesterday.toISOString().split('T')[0] as string),
-        assignmentsService.fetchAssignmentsForDate(authStore.user!.id, tomorrow.toISOString().split('T')[0] as string)
-      ])
-
-      const foundAlt = [...yesterdayAssignments, ...tomorrowAssignments]
-        .find((a: Assignment) => a.id === assignmentId)
-
-      if (!foundAlt) {
-        error.value = 'Workout assignment not found'
-        return
-      }
-      assignment.value = foundAlt
-    } else {
-      assignment.value = found
+      error.value = 'This workout is no longer on your schedule.'
+      return
     }
+    if (found.status === 'completed') {
+      clearDraft(athleteId, assignmentId)
+      error.value = "You've already finished this workout."
+      return
+    }
+    assignment.value = found
 
-    // Initialize results array (only for trackable exercises, not section headers)
-    const trackableCount = (assignment.value.exercises || []).filter(
-      (ex: any) => !ex.is_section_header
-    ).length
-    exerciseResults.value = new Array(trackableCount).fill(null)
-    startTime.value = new Date()
+    const saved = loadDraft(athleteId, assignmentId)
+    draft.value = {
+      startedAt: saved?.startedAt ?? new Date().toISOString(),
+      index: 0,
+      exercises: Object.fromEntries(exercises.value.map(ex => [ex.id, saved?.exercises[ex.id] ?? blankEntry(ex)])),
+    }
+    goTo(Math.min(saved?.index ?? 0, Math.max(0, exercises.value.length - 1)))
   } catch (err: any) {
     error.value = err.message || 'Failed to load workout'
   } finally {
@@ -151,96 +153,117 @@ onMounted(async () => {
   }
 })
 
-// Handle exercise logged
-function handleExerciseLogged(result: ExerciseResultData) {
-  exerciseResults.value[currentExerciseIndex.value] = result
+let storageWarned = false
+function persist() {
+  if (!authStore.user?.id || !draft.value) return
+  if (!saveDraft(authStore.user.id, assignmentId, draft.value) && !storageWarned) {
+    storageWarned = true
+    showToast("This phone isn't keeping your progress. Finish before closing the page.", 'error')
+  }
 }
 
-// Navigate to next exercise
-function goToNextExercise() {
-  if (!canGoNext.value) return
+function goTo(index: number) {
+  currentExerciseIndex.value = index
+  if (draft.value) draft.value.index = index
+  persist()
+}
 
-  // Show rest timer if current exercise has a rest period and it's not the last exercise
-  if (currentExercise.value?.rest_seconds && !isLastExercise.value) {
+function handleChange(entry: ExerciseDraft) {
+  const id = currentExercise.value?.id
+  if (!id || !draft.value) return
+  // Keep the status: editing a logged exercise updates it, typing in an open one doesn't log it
+  draft.value.exercises[id] = { ...entry, status: draft.value.exercises[id]?.status ?? 'open' }
+  persist()
+}
+
+/** Mark the current exercise and move on, resting first when the coach set a rest */
+function settle(status: 'logged' | 'skipped') {
+  if (!currentEntry.value) return
+  currentEntry.value.status = status
+  persist()
+  if (isLastExercise.value) {
+    requestFinish()
+  } else if (status === 'logged' && currentExercise.value?.rest_seconds) {
     restDuration.value = currentExercise.value.rest_seconds
     showRestTimer.value = true
-  } else if (isLastExercise.value) {
-    finishWorkout()
   } else {
-    currentExerciseIndex.value++
+    goTo(currentExerciseIndex.value + 1)
   }
 }
 
-// Rest timer complete
-function handleRestComplete() {
+function endRest() {
   showRestTimer.value = false
-  if (isLastExercise.value) {
-    finishWorkout()
+  goTo(currentExerciseIndex.value + 1)
+}
+
+function requestFinish() {
+  if (totalLogged.value === 0) {
+    showToast('Log at least one exercise before finishing.', 'error')
+  } else if (totalOpen.value > 0) {
+    showFinishConfirm.value = true
   } else {
-    currentExerciseIndex.value++
-  }
-}
-
-// Skip rest
-function skipRest() {
-  showRestTimer.value = false
-  if (isLastExercise.value) {
     finishWorkout()
-  } else {
-    currentExerciseIndex.value++
   }
 }
 
-// Go to previous exercise
-function goToPreviousExercise() {
-  if (currentExerciseIndex.value > 0) {
-    currentExerciseIndex.value--
+function toResult(ex: Exercise, e: ExerciseDraft): ExerciseResultData {
+  const mode = logMode(ex)
+  const best = summarize(e.rows)
+  const reps = [...new Set(e.rows.map(r => r.reps).filter(Boolean))].join(', ')
+  return {
+    exercise_id: ex.id,
+    sets_completed: mode === 'simple' ? e.setsCompleted : new Set(e.rows.map(r => r.set)).size,
+    reps_completed: (mode === 'sets' ? reps : ex.reps) || null,
+    weight_used_kg: best.weight_kg,
+    duration_seconds: mode === 'timed_reps' ? best.seconds : e.durationSeconds,
+    distance_meters: e.distanceMeters,
+    rpe: e.rpe,
+    is_pb: false, // decided when saving, against the stored bests
+    notes: e.notes.trim() || null,
+    set_results: e.rows,
   }
 }
 
-// Jump to specific exercise
-function jumpToExercise(index: number) {
-  currentExerciseIndex.value = index
-}
+const loggedResults = computed(() =>
+  exercises.value.flatMap((ex, i) => {
+    const entry = entries.value[i]
+    return entry?.status === 'logged' ? [toResult(ex, entry)] : []
+  })
+)
 
-// Finish workout
 async function finishWorkout() {
-  if (!authStore.user?.id || !startTime.value || isSubmitting.value) return
-
+  showFinishConfirm.value = false
+  if (!authStore.user?.id || isSubmitting.value) return
   isSubmitting.value = true
-  const duration = Math.round((Date.now() - startTime.value.getTime()) / 1000 / 60)
+  now.value = Date.now()
 
-  try {
-    const validResults = exerciseResults.value.filter((r): r is ExerciseResultData => r !== null)
+  const result = await completeWorkout(assignmentId, authStore.user.id, {
+    durationMinutes: elapsedMinutes.value,
+    athleteNotes: null,
+    overallRpe: null,
+    exerciseResults: loggedResults.value,
+    exercises: exercises.value,
+  })
+  isSubmitting.value = false
 
-    const result = await completeWorkout(
-      assignmentId,
-      authStore.user.id,
-      {
-        durationMinutes: duration,
-        athleteNotes: null,
-        overallRpe: null,
-        exerciseResults: validResults
-      }
-    )
-
-    if (result.success) {
-      completionId.value = result.completionId || null
-      showCompleteModal.value = true
-    } else {
-      error.value = result.error || 'Failed to complete workout'
-    }
-  } catch (err: any) {
-    error.value = err.message
-  } finally {
-    isSubmitting.value = false
+  if (!result.success) {
+    // Stay here with everything still logged, so the athlete can try again
+    console.error('Error saving workout:', result.error)
+    showToast('Not saved yet. Your results are safe on this phone. Check your signal and try again.', 'error')
+    return
   }
+  toastVisible.value = false
+  clearDraft(authStore.user.id, assignmentId)
+  clearInterval(clock)
+  completionId.value = result.completionId || null
+  pbIds.value = result.pbExerciseIds ?? []
+  showCompleteModal.value = true
 }
 
 // Share-related computed
-const shareExercises = computed<ShareExercise[]>(() => {
-  return exercises.value.map((ex, i) => {
-    const result = exerciseResults.value[i]
+const shareExercises = computed<ShareExercise[]>(() =>
+  loggedResults.value.map(result => {
+    const ex = exercises.value.find(e => e.id === result.exercise_id)!
     return {
       id: ex.id,
       name: ex.name,
@@ -249,19 +272,15 @@ const shareExercises = computed<ShareExercise[]>(() => {
       weight_kg: ex.weight_kg,
       duration_seconds: ex.duration_seconds,
       distance_meters: ex.distance_meters,
-      sets_completed: result?.sets_completed ?? null,
-      reps_completed: result?.reps_completed ?? null,
-      weight_used_kg: result?.weight_used_kg ?? null,
-      actual_duration_seconds: result?.duration_seconds ?? null,
-      actual_distance_meters: result?.distance_meters ?? null,
-      isPb: result?.is_pb ?? false,
+      sets_completed: result.sets_completed,
+      reps_completed: result.reps_completed,
+      weight_used_kg: result.weight_used_kg,
+      actual_duration_seconds: result.duration_seconds,
+      actual_distance_meters: result.distance_meters,
+      isPb: pbIds.value.includes(ex.id),
     }
   })
-})
-
-const pbCount = computed(() => {
-  return exerciseResults.value.filter((r) => r?.is_pb).length
-})
+)
 
 // Handle share button from complete modal
 function handleShare() {
@@ -276,17 +295,8 @@ function handleShared(_postId: string) {
   setTimeout(() => router.push('/athlete/dashboard'), 1200)
 }
 
-// Exit workout
+// Leaving keeps the draft on this phone, so there is nothing to confirm
 function exitWorkout() {
-  if (totalLogged.value > 0) {
-    showExitConfirm.value = true
-    return
-  }
-  router.push('/athlete/dashboard')
-}
-
-function confirmExit() {
-  showExitConfirm.value = false
   router.push('/athlete/dashboard')
 }
 
@@ -300,7 +310,7 @@ function handleModalClose() {
 <template>
   <div class="min-h-screen bg-gray-50">
     <!-- Sticky header -->
-    <div class="bg-white border-b sticky top-0 z-10">
+    <div class="bg-white border-b sticky top-14 z-10">
       <div class="max-w-4xl mx-auto px-4 py-4">
         <div class="flex items-center justify-between">
           <!-- Exit button -->
@@ -316,14 +326,14 @@ function handleModalClose() {
           <!-- Workout title -->
           <div class="text-center flex-1 min-w-0 px-4">
             <h1 class="font-semibold text-lg truncate">{{ assignment?.workout?.name || 'Workout' }}</h1>
-            <p class="text-sm text-gray-500">
+            <p v-if="exercises.length" class="text-sm text-gray-500">
               Exercise {{ currentExerciseIndex + 1 }} of {{ exercises.length }}
             </p>
           </div>
 
           <!-- Timer display -->
           <div class="text-right text-sm text-gray-500">
-            {{ elapsedMinutes }}m
+            <template v-if="elapsedMinutes !== null">{{ elapsedMinutes }}m</template>
           </div>
         </div>
 
@@ -336,17 +346,20 @@ function handleModalClose() {
         </div>
 
         <!-- Exercise dots navigation -->
-        <div v-if="exercises.length > 1" class="mt-3 flex justify-center gap-2 overflow-x-auto pb-1">
+        <div v-if="exercises.length > 1" class="mt-3 flex flex-wrap justify-center gap-2">
           <button
             v-for="(ex, i) in exercises"
             :key="ex.id"
-            @click="jumpToExercise(i)"
+            :aria-label="`Exercise ${i + 1}: ${ex.name}`"
+            @click="goTo(i)"
             class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium transition-colors flex-shrink-0"
             :class="[
               i === currentExerciseIndex
                 ? 'bg-valencia-500 text-white'
-                : exerciseResults[i] !== null
+                : entries[i]?.status === 'logged'
                   ? 'bg-green-100 text-green-800'
+                  : entries[i]?.status === 'skipped'
+                  ? 'bg-gray-100 text-gray-400 line-through'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             ]"
           >
@@ -363,9 +376,8 @@ function handleModalClose() {
 
     <!-- Error -->
     <div v-else-if="error" class="max-w-4xl mx-auto px-4 py-8">
-      <div class="bg-red-50 text-red-800 rounded-lg p-4 mb-4">
-        <p class="font-medium">Something went wrong</p>
-        <p class="text-sm mt-1">{{ error }}</p>
+      <div class="bg-gray-100 text-gray-800 rounded-lg p-4 mb-4">
+        <p class="font-medium">{{ error }}</p>
       </div>
       <button
         @click="router.push('/athlete/dashboard')"
@@ -388,54 +400,42 @@ function handleModalClose() {
 
       <!-- Current exercise logger -->
       <ExerciseLogger
-        v-if="currentExercise"
+        v-if="currentExercise && currentEntry"
         :key="currentExercise.id"
         :exercise="currentExercise"
-        :athlete-id="authStore.user?.id || ''"
-        @logged="handleExerciseLogged"
+        :draft="currentEntry"
+        @change="handleChange"
       />
+      <p v-else class="text-center text-gray-600 py-12">Your coach hasn't added exercises to this workout yet.</p>
 
       <!-- Navigation buttons -->
-      <div class="mt-6 flex gap-3">
-        <!-- Previous button -->
-        <button
-          v-if="currentExerciseIndex > 0"
-          @click="goToPreviousExercise"
-          class="flex-1 py-3 px-6 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
-        >
-          Previous
+      <div v-if="currentEntry" class="mt-6 space-y-3">
+        <button class="btn-primary w-full py-3" :disabled="isSubmitting" @click="settle('logged')">
+          {{ isSubmitting ? 'Saving...' : isLastExercise ? 'Log and finish' : 'Log and next' }}
         </button>
-
-        <!-- Next/Finish button -->
+        <div class="flex gap-3">
+          <button
+            class="btn-secondary flex-1"
+            :disabled="currentExerciseIndex === 0 || isSubmitting"
+            @click="goTo(currentExerciseIndex - 1)"
+          >
+            Previous
+          </button>
+          <button class="btn-secondary flex-1" :disabled="isSubmitting" @click="settle('skipped')">
+            {{ isLastExercise ? 'Skip and finish' : 'Skip' }}
+          </button>
+        </div>
         <button
-          @click="goToNextExercise"
-          :disabled="!canGoNext || isSubmitting"
-          class="flex-1 py-3 px-6 rounded-lg font-medium transition-colors"
-          :class="[
-            canGoNext && !isSubmitting
-              ? isLastExercise
-                ? 'bg-green-600 text-white hover:bg-green-700'
-                : 'bg-valencia-500 text-white hover:bg-valencia-600'
-              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-          ]"
+          v-if="!isLastExercise && totalLogged > 0"
+          class="w-full py-2 text-sm font-semibold text-summit-600"
+          :disabled="isSubmitting"
+          @click="requestFinish"
         >
-          <span v-if="isSubmitting" class="flex items-center justify-center gap-2">
-            <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            Saving...
-          </span>
-          <span v-else>
-            {{ isLastExercise ? 'Finish Workout' : 'Next Exercise' }}
-          </span>
+          Finish workout now
         </button>
-      </div>
-
-      <!-- Summary strip -->
-      <div class="mt-6 bg-white rounded-lg p-4 flex items-center justify-between text-sm text-gray-600">
-        <span>{{ totalLogged }} of {{ exercises.length }} exercises logged</span>
-        <span>{{ elapsedMinutes }} min elapsed</span>
+        <p class="text-center text-sm text-gray-600">
+          {{ totalLogged }} of {{ exercises.length }} logged. Progress is kept on this phone until you finish.
+        </p>
       </div>
     </div>
 
@@ -443,17 +443,17 @@ function handleModalClose() {
     <RestTimer
       v-if="showRestTimer"
       :duration="restDuration"
-      @complete="handleRestComplete"
-      @skip="skipRest"
+      @complete="endRest"
+      @skip="endRest"
     />
 
     <!-- Completion modal -->
     <WorkoutCompleteModal
       v-if="showCompleteModal"
       :workout-name="assignment?.workout?.name || 'Workout'"
-      :duration-minutes="elapsedMinutes"
+      :duration-minutes="elapsedMinutes ?? 0"
       :exercises-completed="totalLogged"
-      :has-pbs="exerciseResults.some(r => r?.is_pb)"
+      :has-pbs="pbIds.length > 0"
       @close="handleModalClose"
       @share="handleShare"
     />
@@ -463,22 +463,22 @@ function handleModalClose() {
       v-if="showShareModal && completionId"
       :completion-id="completionId"
       :workout-name="assignment?.workout?.name || 'Workout'"
-      :duration="elapsedMinutes"
+      :duration="elapsedMinutes ?? 0"
       :exercises-completed="totalLogged"
-      :pb-count="pbCount"
+      :pb-count="pbIds.length"
       :exercises="shareExercises"
       @close="showShareModal = false"
       @shared="handleShared"
     />
 
-    <!-- Exit confirm dialog -->
+    <!-- Finishing with exercises left -->
     <ConfirmDialog
-      :open="showExitConfirm"
-      title="Exit Workout?"
-      message="Your logged exercises will not be saved. Are you sure you want to leave?"
-      confirm-text="Exit"
-      @confirm="confirmExit"
-      @cancel="showExitConfirm = false"
+      :open="showFinishConfirm"
+      title="Finish workout?"
+      :message="`${totalOpen} ${totalOpen === 1 ? 'exercise is' : 'exercises are'} not logged and will be left out.`"
+      confirm-text="Finish"
+      @confirm="finishWorkout"
+      @cancel="showFinishConfirm = false"
     />
 
     <!-- Toast -->

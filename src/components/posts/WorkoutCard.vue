@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatSeconds } from '@/utils/setResults'
 import { computed } from 'vue'
 
 export interface WorkoutCardExercise {
@@ -49,9 +50,7 @@ function formatExerciseDetail(ex: WorkoutCardExercise): string {
   if (ex.reps) parts.push(`x ${ex.reps}`)
   if (ex.weight) parts.push(`@ ${ex.weight}kg`)
   if (ex.duration) {
-    const mins = Math.floor(ex.duration / 60)
-    const secs = ex.duration % 60
-    parts.push(mins > 0 ? `${mins}m${secs > 0 ? ` ${secs}s` : ''}` : `${secs}s`)
+    parts.push(formatSeconds(ex.duration))
   }
   if (ex.distance) {
     parts.push(ex.distance >= 1000 ? `${(ex.distance / 1000).toFixed(1)}km` : `${ex.distance}m`)

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
-import type { Assignment } from '@/services/assignments'
+import { describePrescription } from '@/utils/setResults'
+import type { Assignment, Exercise } from '@/services/assignments'
 
 const props = defineProps<{
   isOpen: boolean
@@ -12,33 +13,8 @@ const emit = defineEmits<{
   'start-workout': []
 }>()
 
-function formatExerciseDetails(exercise: any): string {
-  const parts = []
-  if (exercise.sets && exercise.reps) {
-    parts.push(`${exercise.sets} sets \u00d7 ${exercise.reps} reps`)
-  } else if (exercise.sets) {
-    parts.push(`${exercise.sets} sets`)
-  } else if (exercise.reps) {
-    parts.push(`${exercise.reps} reps`)
-  }
-
-  if (exercise.weight_kg) parts.push(`${exercise.weight_kg}kg`)
-  if (exercise.duration_seconds) {
-    const mins = Math.floor(exercise.duration_seconds / 60)
-    const secs = exercise.duration_seconds % 60
-    parts.push(secs > 0 ? `${mins}:${secs.toString().padStart(2, '0')}` : `${mins} min`)
-  }
-  if (exercise.distance_meters) {
-    parts.push(
-      exercise.distance_meters >= 1000
-        ? `${(exercise.distance_meters / 1000).toFixed(1)}km`
-        : `${exercise.distance_meters}m`
-    )
-  }
-  if (exercise.rpe) parts.push(`RPE ${exercise.rpe}`)
-  if (exercise.rest_seconds) parts.push(`Rest: ${exercise.rest_seconds}s`)
-
-  return parts.join(' \u2022 ')
+function formatExerciseDetails(exercise: Exercise): string {
+  return describePrescription(exercise) || 'Details in workout'
 }
 
 function handleKeydown(e: KeyboardEvent) {

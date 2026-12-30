@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseIsoDate } from '@/utils/dates'
 import { computed, watch, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlansStore } from '@/stores/plans'
@@ -122,7 +123,7 @@ const days = computed(() => {
   const plan = plansStore.activePlan
   if (!plan) return []
 
-  const planStart = plan.start_date ? new Date(plan.start_date) : new Date()
+  const planStart = plan.start_date ? parseIsoDate(plan.start_date) : new Date()
   const weekIndex = plansStore.currentWeekIndex
   const weekStart = new Date(planStart)
   weekStart.setDate(weekStart.getDate() + weekIndex * 7)

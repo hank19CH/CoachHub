@@ -1,3 +1,4 @@
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
@@ -30,7 +31,7 @@ export const readinessService = {
    * Get today's readiness log for an athlete
    */
   async getTodayLog(athleteId: string): Promise<ReadinessLog | null> {
-    const today = new Date().toISOString().split('T')[0]
+    const today = isoDate(new Date())
 
     const { data, error } = await supabase
       .from('readiness_logs')
@@ -57,7 +58,7 @@ export const readinessService = {
       .from('readiness_logs')
       .select('*')
       .eq('athlete_id', athleteId)
-      .gte('log_date', fromDate.toISOString().split('T')[0])
+      .gte('log_date', isoDate(fromDate))
       .order('log_date', { ascending: false })
 
     if (error) {
@@ -71,7 +72,7 @@ export const readinessService = {
    * Get readiness logs for a coach's athletes (for dashboard)
    */
   async getCoachAthletesReadiness(coachId: string, date?: string): Promise<ReadinessLog[]> {
-    const targetDate = date || new Date().toISOString().split('T')[0]
+    const targetDate = date || isoDate(new Date())
 
     const { data, error } = await supabase
       .from('readiness_logs')

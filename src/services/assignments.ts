@@ -1,8 +1,8 @@
+import { addDays, isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 import { updateStreak } from '@/utils/streaks'
-import { createPrPost, createStreakPost, STREAK_MILESTONES } from '@/services/posts'
-import { getStreak } from '@/utils/streaks'
+import { beats, formatSeconds, pbCandidate, type SetResult } from '@/utils/setResults'
 
 type WorkoutAssignment = Database['public']['Tables']['workout_assignments']['Row']
 type WorkoutAssignmentInsert = Database['public']['Tables']['workout_assignments']['Insert']
@@ -47,6 +47,8 @@ export interface Exercise {
   intensity_percent: number | null
   rest_seconds: number | null
   notes: string | null
+  category?: string | null
+  is_section_header?: boolean
 }
 
 // ─── Workout Completion Types ───────────────────────────────────────────────
@@ -61,13 +63,14 @@ export interface ExerciseResultData {
   rpe: number | null
   is_pb: boolean
   notes: string | null
+  set_results: SetResult[]
 }
 
 // ─── Workout Completion Functions ───────────────────────────────────────────
 
 /**
- * Complete a workout assignment
- * Creates workout_completion record and exercise_results, updates assignment status
+ * Save a finished session: completion, one result per logged exercise, assignment status, bests.
+ * Safe to call again after a dropped connection: it picks up the completion the first try created.
  */
 export async function completeWorkout(
   assignmentId: string,
@@ -77,148 +80,158 @@ export async function completeWorkout(
     athleteNotes: string | null
     overallRpe: number | null
     exerciseResults: ExerciseResultData[]
+    exercises: Exercise[]
   }
-): Promise<{ success: boolean; completionId?: string; error?: string }> {
+): Promise<{ success: boolean; completionId?: string; pbExerciseIds?: string[]; error?: string }> {
   try {
-    // 1. Create workout completion record
-    const { data: completion, error: completionError } = await supabase
+    const { results, bests } = await markPersonalBests(athleteId, completionData.exercises, completionData.exerciseResults)
+
+    const { data: previousTry, error: previousError } = (await supabase
       .from('workout_completions')
-      .insert({
-        assignment_id: assignmentId,
-        athlete_id: athleteId,
-        completed_at: new Date().toISOString(),
-        duration_minutes: completionData.durationMinutes,
-        athlete_notes: completionData.athleteNotes,
-        overall_rpe: completionData.overallRpe,
-        has_pb: completionData.exerciseResults.some(r => r.is_pb),
-        caption: null,
-        shared_exercise_ids: [],
-        share_settings: {}
-      })
-      .select('id')
-      .single()
+      .select('id, exercise_results(id, exercise_id)')
+      .eq('assignment_id', assignmentId)
+      .eq('athlete_id', athleteId)
+      .order('completed_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()) as { data: { id: string; exercise_results: { id: string; exercise_id: string }[] } | null; error: any }
+    if (previousError) throw previousError
 
-    if (completionError) throw completionError
-
-    // 2. Insert exercise results
-    if (completionData.exerciseResults.length > 0) {
-      const exerciseResultsToInsert = completionData.exerciseResults.map(result => ({
-        completion_id: completion.id,
-        exercise_id: result.exercise_id,
-        sets_completed: result.sets_completed,
-        reps_completed: result.reps_completed,
-        weight_used_kg: result.weight_used_kg,
-        duration_seconds: result.duration_seconds,
-        distance_meters: result.distance_meters,
-        rpe: result.rpe,
-        is_pb: result.is_pb,
-        notes: result.notes
-      }))
-
-      const { error: resultsError } = await supabase
-        .from('exercise_results')
-        .insert(exerciseResultsToInsert)
-
-      if (resultsError) throw resultsError
+    // 1. Completion record
+    let completionId = previousTry?.id
+    if (!completionId) {
+      const { data: completion, error: completionError } = await supabase
+        .from('workout_completions')
+        .insert({
+          assignment_id: assignmentId,
+          athlete_id: athleteId,
+          completed_at: new Date().toISOString(),
+          duration_minutes: completionData.durationMinutes,
+          athlete_notes: completionData.athleteNotes,
+          overall_rpe: completionData.overallRpe,
+          has_pb: results.some(r => r.is_pb),
+          caption: null,
+          shared_exercise_ids: [],
+          share_settings: {}
+        })
+        .select('id')
+        .single()
+      if (completionError) throw completionError
+      completionId = completion.id as string
     }
 
+    // 2. Exercise results (one insert, so they save together or not at all)
+    let saved = previousTry?.exercise_results ?? []
+    if (results.length > 0 && saved.length === 0) {
+      const { data: inserted, error: resultsError } = (await (supabase.from('exercise_results') as any)
+        .insert(results.map(r => ({ ...r, completion_id: completionId })))
+        .select('id, exercise_id')) as { data: { id: string; exercise_id: string }[] | null; error: any }
+      if (resultsError) throw resultsError
+      saved = inserted ?? []
+    }
+    await savePersonalBests(athleteId, bests, new Map(saved.map(r => [r.exercise_id, r.id])))
+
     // 3. Update assignment status to completed
-    const { error: updateError } = await supabase
+    //    (a row the database's access rules hide is skipped without an error, so check one changed)
+    const { data: updated, error: updateError } = await supabase
       .from('workout_assignments')
       .update({ status: 'completed' })
       .eq('id', assignmentId)
+      .select('id')
 
     if (updateError) throw updateError
+    if (!updated?.length) throw new Error('The session could not be marked as completed')
 
-    // 4. Update personal bests if any PBs detected
-    const pbResults = completionData.exerciseResults.filter(r => r.is_pb)
-    if (pbResults.length > 0) {
-      await updatePersonalBests(athleteId, pbResults, completion.id)
-    }
-
-    // 5. Update workout streak
+    // 4. Update workout streak
     await updateStreak(athleteId)
 
-    // 6. Check for streak milestones and auto-post
-    try {
-      const streak = await getStreak(athleteId)
-      if (streak && STREAK_MILESTONES.includes(streak.current_streak)) {
-        await createStreakPost(athleteId, streak.current_streak)
-      }
-    } catch {
-      // Don't block completion on streak post failure
-    }
-
-    return { success: true, completionId: completion.id }
+    return { success: true, completionId, pbExerciseIds: results.filter(r => r.is_pb).map(r => r.exercise_id) }
   } catch (error: any) {
     console.error('Error completing workout:', error)
     return { success: false, error: error.message }
   }
 }
 
-/**
- * Update personal bests for exercises where PB was achieved
- */
-async function updatePersonalBests(
+interface NewBest {
+  exercise_id: string
+  exercise_name: string
+  pb_type: 'weight' | 'time'
+  value: number
+  /** The first result is stored as a baseline; only beating an earlier one is celebrated. */
+  improved: boolean
+}
+
+/** Compare a session with the athlete's stored bests, and flag the results that beat one. */
+async function markPersonalBests(
   athleteId: string,
-  pbResults: ExerciseResultData[],
-  completionId: string
-): Promise<void> {
-  try {
-    for (const result of pbResults) {
-      // Get exercise name
-      const { data: exercise } = await supabase
-        .from('exercises')
-        .select('name')
-        .eq('id', result.exercise_id)
-        .single()
-
-      if (!exercise) continue
-
-      // Determine PB type and value
-      let pbType: 'weight' | 'reps' | 'time' | 'distance' | null = null
-      let value: number | null = null
-
-      // Same order as ExerciseLogger's PB check (weight → time → distance), so the PB we
-      // save is the one the athlete saw flagged. Reps only when nothing else was measured
-      // (otherwise a sprint logged as "1 rep" becomes a "1 reps" PB).
-      if (result.weight_used_kg && result.weight_used_kg > 0) {
-        pbType = 'weight'
-        value = result.weight_used_kg
-      } else if (result.duration_seconds && result.duration_seconds > 0) {
-        pbType = 'time'
-        value = result.duration_seconds
-      } else if (result.distance_meters && result.distance_meters > 0) {
-        pbType = 'distance'
-        value = result.distance_meters
-      } else if (result.reps_completed) {
-        pbType = 'reps'
-        value = parseInt(result.reps_completed)
-      }
-
-      if (pbType && value && !isNaN(value)) {
-        await supabase
-          .from('personal_bests')
-          .upsert({
-            athlete_id: athleteId,
-            exercise_name: exercise.name,
-            pb_type: pbType,
-            value: value,
-            achieved_at: new Date().toISOString(),
-            exercise_result_id: completionId,
-            source: 'logged',
-          }, {
-            onConflict: 'athlete_id,exercise_name,pb_type'
-          })
-
-        // Auto-post PR achievement
-        await createPrPost(athleteId, exercise.name, pbType, value, completionId)
-        await notifyPersonalBest(athleteId, exercise.name, pbType, value)
-      }
+  exercises: Exercise[],
+  results: ExerciseResultData[]
+): Promise<{ results: ExerciseResultData[]; bests: NewBest[] }> {
+  const byId = new Map(exercises.map(e => [e.id, e]))
+  const bests = new Map<string, NewBest>()
+  for (const r of results) {
+    const exercise = byId.get(r.exercise_id)
+    const c = exercise && pbCandidate(exercise.name, exercise, r.set_results)
+    if (!c) continue
+    const key = `${c.exercise_name}|${c.pb_type}`
+    const current = bests.get(key)
+    if (!current || beats(c.pb_type, c.value, current.value)) {
+      bests.set(key, { ...c, exercise_id: r.exercise_id, improved: false })
     }
-  } catch (error) {
-    console.error('Error updating personal bests:', error)
-    // Don't throw - PB update failure shouldn't block completion
+  }
+  if (bests.size === 0) return { results: results.map(r => ({ ...r, is_pb: false })), bests: [] }
+
+  const { data: stored, error } = (await supabase
+    .from('personal_bests')
+    .select('exercise_name, pb_type, value')
+    .eq('athlete_id', athleteId)
+    .in('exercise_name', [...bests.values()].map(b => b.exercise_name))) as
+    { data: { exercise_name: string; pb_type: string; value: number }[] | null; error: any }
+  // Bests are extra: if they can't be read, still save the session, without touching them.
+  if (error) {
+    console.error('Error reading personal bests:', error)
+    return { results: results.map(r => ({ ...r, is_pb: false })), bests: [] }
+  }
+
+  const previous = new Map((stored ?? []).map(b => [`${b.exercise_name}|${b.pb_type}`, Number(b.value)]))
+  const toSave = [...bests.entries()].flatMap(([key, best]) => {
+    const old = previous.get(key)
+    if (old === undefined) return [best]
+    return beats(best.pb_type, best.value, old) ? [{ ...best, improved: true }] : []
+  })
+  const improvedIds = new Set(toSave.filter(b => b.improved).map(b => b.exercise_id))
+  return { results: results.map(r => ({ ...r, is_pb: improvedIds.has(r.exercise_id) })), bests: toSave }
+}
+
+/**
+ * Best-effort: the session is already saved, so a failure here is logged and never blocks it.
+ * Bests are private to the athlete and coach; nothing is posted unless the athlete shares it.
+ */
+async function savePersonalBests(
+  athleteId: string,
+  bests: NewBest[],
+  resultIds: Map<string, string>
+): Promise<void> {
+  for (const best of bests) {
+    const { error } = await supabase
+      .from('personal_bests')
+      .upsert({
+        athlete_id: athleteId,
+        exercise_name: best.exercise_name,
+        pb_type: best.pb_type,
+        value: best.value,
+        achieved_at: new Date().toISOString(),
+        exercise_result_id: resultIds.get(best.exercise_id) ?? null,
+        source: 'logged',
+      }, {
+        onConflict: 'athlete_id,exercise_name,pb_type'
+      })
+    if (error) {
+      console.error('Error saving personal best:', error)
+      continue
+    }
+    if (best.improved) {
+      await notifyPersonalBest(athleteId, best.exercise_name, best.pb_type, best.value)
+    }
   }
 }
 
@@ -226,9 +239,7 @@ function formatPbValue(pbType: 'weight' | 'reps' | 'time' | 'distance', value: n
   if (pbType === 'weight') return `${value} kg`
   if (pbType === 'reps') return `${value} reps`
   if (pbType === 'distance') return `${value} m`
-  const m = Math.floor(value / 60)
-  const sec = Math.round((value % 60) * 100) / 100
-  return m > 0 ? `${m}:${String(sec).padStart(2, '0')}` : `${sec}s`
+  return formatSeconds(value)
 }
 
 /**
@@ -270,39 +281,6 @@ async function notifyPersonalBest(
     if (forCoaches.length) await (supabase as any).from('notifications').insert(forCoaches)
   } catch (error) {
     console.error('Error sending PB notifications:', error)
-  }
-}
-
-/**
- * Check if a result is a personal best
- */
-export async function checkPersonalBest(
-  athleteId: string,
-  exerciseName: string,
-  pbType: 'weight' | 'reps' | 'time' | 'distance',
-  newValue: number
-): Promise<boolean> {
-  try {
-    const { data: existingPb } = await supabase
-      .from('personal_bests')
-      .select('value')
-      .eq('athlete_id', athleteId)
-      .eq('exercise_name', exerciseName)
-      .eq('pb_type', pbType)
-      .maybeSingle()
-
-    // No existing PB means this is a new PB
-    if (!existingPb) return true
-
-    // For time, lower is better; for others, higher is better
-    if (pbType === 'time') {
-      return newValue < existingPb.value
-    } else {
-      return newValue > existingPb.value
-    }
-  } catch {
-    // If error fetching PB (e.g., no rows), assume it's new
-    return true
   }
 }
 
@@ -511,13 +489,80 @@ export const assignmentsService = {
   },
 
   /**
+   * One assignment with its exercises, whatever its date, so a session can be done early or late.
+   */
+  async fetchAssignmentById(athleteId: string, assignmentId: string): Promise<Assignment | null> {
+    const { data, error } = await supabase
+      .from('workout_assignments')
+      .select(`
+        id,
+        workout_id,
+        athlete_id,
+        coach_id,
+        assigned_date,
+        status,
+        notes,
+        created_at,
+        workout:workouts (
+          id,
+          name,
+          description,
+          estimated_duration_min,
+          workout_type
+        ),
+        coach:profiles!workout_assignments_coach_id_fkey (
+          id,
+          display_name,
+          username,
+          avatar_url
+        )
+      `)
+      .eq('athlete_id', athleteId)
+      .eq('id', assignmentId)
+      .maybeSingle()
+
+    if (error) throw new Error('Could not load this workout. Check your connection and try again.')
+    if (!data) return null
+
+    const { data: exercises, error: exercisesError } = await supabase
+      .from('exercises')
+      .select('*')
+      .eq('workout_id', (data as any).workout_id)
+      .order('order_index', { ascending: true })
+    if (exercisesError) throw new Error('Could not load the exercises. Check your connection and try again.')
+
+    return { ...(data as any), exercises: exercises || [] } as Assignment
+  },
+
+  /**
+   * Sessions from the last 14 days that were never done, so a missed one can still be opened or moved.
+   */
+  async fetchMissedAssignments(athleteId: string): Promise<Assignment[]> {
+    const now = isoDate(new Date())
+    const { data, error } = await supabase
+      .from('workout_assignments')
+      .select('id, workout_id, assigned_date, status, athlete_id, coach_id, notes, created_at, workout:workouts(id, name, description, workout_type, estimated_duration_min)')
+      .eq('athlete_id', athleteId)
+      .eq('status', 'pending')
+      .lt('assigned_date', now)
+      .gte('assigned_date', addDays(now, -14))
+      .order('assigned_date', { ascending: true })
+
+    if (error) {
+      console.error('Error fetching missed assignments:', error)
+      return []
+    }
+    return (data || []) as unknown as Assignment[]
+  },
+
+  /**
    * Fetch upcoming assignments (next 7 days from today)
    */
   async fetchUpcomingAssignments(athleteId: string): Promise<Assignment[]> {
-    const today = new Date().toISOString().split('T')[0]
+    const today = isoDate(new Date())
     const nextWeek = new Date()
     nextWeek.setDate(nextWeek.getDate() + 7)
-    const nextWeekStr = nextWeek.toISOString().split('T')[0]
+    const nextWeekStr = isoDate(nextWeek)
 
     const { data, error } = await supabase
       .from('workout_assignments')
@@ -572,8 +617,8 @@ export const assignmentsService = {
     const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
     const monday = new Date(today)
     monday.setDate(today.getDate() + diff)
-    const mondayStr = monday.toISOString().split('T')[0]
-    const todayStr = today.toISOString().split('T')[0]
+    const mondayStr = isoDate(monday)
+    const todayStr = isoDate(today)
 
     const { count: thisWeekCount } = await supabase
       .from('workout_assignments')
@@ -649,7 +694,7 @@ export const assignmentsService = {
    * Get pending assignments count for an athlete
    */
   async getPendingAssignmentsCount(athleteId: string): Promise<number> {
-    const today = new Date().toISOString().split('T')[0]
+    const today = isoDate(new Date())
 
     const { count, error } = await supabase
       .from('workout_assignments')
@@ -708,6 +753,20 @@ export const assignmentsService = {
     }
 
     return data
+  },
+
+  /**
+   * Other sessions the athlete already has on a day, so moving one there can warn first.
+   */
+  async sessionsOnDay(athleteId: string, date: string, exceptId: string): Promise<string[]> {
+    const { data, error } = (await supabase
+      .from('workout_assignments')
+      .select('id, workout:workouts(name)')
+      .eq('athlete_id', athleteId)
+      .eq('assigned_date', date)
+      .neq('id', exceptId)) as { data: { workout: { name: string } | null }[] | null; error: any }
+    if (error) throw new Error('Could not check that day. Try again.')
+    return (data ?? []).map(a => a.workout?.name ?? 'Workout')
   },
 
   /**
@@ -777,7 +836,7 @@ export const assignmentsService = {
    * Get today's assignments for an athlete
    */
   async getTodaysAssignments(athleteId: string): Promise<any[]> {
-    const today = new Date().toISOString().split('T')[0]
+    const today = isoDate(new Date())
 
     const { data, error } = await supabase
       .from('workout_assignments')

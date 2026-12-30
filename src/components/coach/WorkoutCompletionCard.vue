@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
+import CompletionResults from './CompletionResults.vue'
 import FeedbackModal from './FeedbackModal.vue'
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const showFeedbackModal = ref(false)
+const showResults = ref(false)
 
 const workoutName = computed(() => {
   return props.completion.assignment?.workout?.name || 'Workout'
@@ -78,6 +80,21 @@ function handleFeedbackAdded() {
         <span class="text-sm font-semibold text-gray-900">{{ completion.overall_rpe }}/10</span>
       </div>
     </div>
+
+    <!-- Logged results -->
+    <div v-if="exerciseCount > 0">
+      <button
+        class="text-sm font-semibold text-summit-600"
+        :aria-expanded="showResults"
+        @click="showResults = !showResults"
+      >
+        {{ showResults ? 'Hide results' : 'Show results' }}
+      </button>
+      <CompletionResults v-if="showResults" class="mt-2" :results="completion.exercise_results" />
+    </div>
+    <p v-if="completion.athlete_notes" class="text-sm text-gray-700 break-words">
+      <span class="font-semibold">Athlete's note:</span> {{ completion.athlete_notes }}
+    </p>
 
     <!-- Existing Feedback -->
     <div v-if="completion.coach_feedback" class="bg-summit-50 rounded-xl p-3">

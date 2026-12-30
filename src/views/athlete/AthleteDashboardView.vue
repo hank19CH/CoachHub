@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { assignmentsService } from '@/services/assignments'
 import type { Assignment } from '@/services/assignments'
 import AssignmentCard from '@/components/athlete/AssignmentCard.vue'
+import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
 
@@ -12,9 +14,10 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 // State
-const selectedDate = ref<string>(new Date().toISOString().split('T')[0] as string as string)
+const selectedDate = ref<string>(isoDate(new Date()))
 const assignments = ref<Assignment[]>([])
 const upcomingAssignments = ref<Assignment[]>([])
+const missedAssignments = ref<Assignment[]>([])
 const stats = ref<any>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -23,7 +26,7 @@ const isModalOpen = ref(false)
 
 // Computed
 const isToday = computed(() => {
-  return selectedDate.value === new Date().toISOString().split('T')[0] as string
+  return selectedDate.value === isoDate(new Date())
 })
 
 const formattedDate = computed(() => {
@@ -68,8 +71,10 @@ async function loadUpcoming() {
   if (!authStore.user?.id || !isToday.value) return
 
   try {
-    const data = await assignmentsService.fetchUpcomingAssignments(authStore.user.id)
-    upcomingAssignments.value = data
+    ;[upcomingAssignments.value, missedAssignments.value] = await Promise.all([
+      assignmentsService.fetchUpcomingAssignments(authStore.user.id),
+      assignmentsService.fetchMissedAssignments(authStore.user.id),
+    ])
   } catch (err) {
     console.error('Failed to load upcoming assignments:', err)
   }
@@ -89,17 +94,17 @@ async function loadStats() {
 function previousDay() {
   const date = new Date(selectedDate.value + 'T00:00:00')
   date.setDate(date.getDate() - 1)
-  selectedDate.value = date.toISOString().split('T')[0] as string
+  selectedDate.value = isoDate(date)
 }
 
 function nextDay() {
   const date = new Date(selectedDate.value + 'T00:00:00')
   date.setDate(date.getDate() + 1)
-  selectedDate.value = date.toISOString().split('T')[0] as string
+  selectedDate.value = isoDate(date)
 }
 
 function goToToday() {
-  selectedDate.value = new Date().toISOString().split('T')[0] as string
+  selectedDate.value = isoDate(new Date())
 }
 
 function viewDetails(assignment: Assignment) {
@@ -110,6 +115,12 @@ function viewDetails(assignment: Assignment) {
 function closeModal() {
   isModalOpen.value = false
   selectedAssignment.value = null
+}
+
+/** A session changed day: refresh every list it could have left or joined */
+function handleMoved() {
+  loadAssignments()
+  loadUpcoming()
 }
 
 function startWorkout(assignment: Assignment) {
@@ -233,40 +244,34 @@ onMounted(() => {
             :assignment="assignment"
             @view-details="viewDetails(assignment)"
             @start-workout="startWorkout(assignment)"
+            @moved="handleMoved"
           />
         </div>
       </div>
 
-      <!-- Upcoming Section -->
-      <div v-if="isToday && upcomingAssignments.length > 0" class="mt-12">
-        <h2 class="text-xl font-bold text-gray-900 mb-4">Coming Up</h2>
-        <div class="space-y-3">
-          <div
-            v-for="assignment in upcomingAssignments"
-            :key="assignment.id"
-            class="bg-white rounded-xl shadow-sm border border-gray-200 p-5"
-          >
-            <div class="flex items-center justify-between mb-3">
-              <p class="text-sm font-semibold text-summit-600">
-                {{ new Date(assignment.assigned_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}
-              </p>
-              <span v-if="assignment.workout?.workout_type" class="text-xs text-gray-500">
-                {{ assignment.workout.workout_type }}
-              </span>
-            </div>
-            <h3 class="font-semibold text-gray-900 mb-2">{{ assignment.workout?.name }}</h3>
-            <div class="flex items-center gap-2">
-              <img
-                v-if="assignment.coach?.avatar_url"
-                :src="assignment.coach.avatar_url"
-                :alt="assignment.coach.display_name"
-                class="w-6 h-6 rounded-full object-cover"
-              />
-              <span class="text-sm text-gray-600">{{ assignment.coach?.display_name }}</span>
-            </div>
+      <!-- Missed and upcoming sessions: each can be opened or moved -->
+      <template v-if="isToday">
+        <section
+          v-for="list in [
+            { title: 'Not Done Yet', items: missedAssignments },
+            { title: 'Coming Up', items: upcomingAssignments },
+          ]"
+          v-show="list.items.length > 0"
+          :key="list.title"
+          class="mt-12"
+        >
+          <h2 class="text-xl font-bold text-gray-900 mb-4">{{ list.title }}</h2>
+          <div class="space-y-3">
+            <SessionRow
+              v-for="assignment in list.items"
+              :key="assignment.id"
+              :assignment="assignment"
+              @open="startWorkout(assignment)"
+              @moved="handleMoved"
+            />
           </div>
-        </div>
-      </div>
+        </section>
+      </template>
     </div>
 
     <!-- Workout Preview Modal -->

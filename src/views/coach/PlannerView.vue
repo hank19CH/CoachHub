@@ -3,6 +3,7 @@ import { ref, onMounted, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { usePlansStore } from '@/stores/plans'
+import type { PublishResult } from '@/services/planPublish'
 import PlansList from '@/components/planner/PlansList.vue'
 import PlanTimeline from '@/components/planner/PlanTimeline.vue'
 import WeekEditor from '@/components/planner/WeekEditor.vue'
@@ -159,9 +160,17 @@ function handleOpenSession(payload: { workoutId: string; sessionId: string }) {
   }
 }
 
-function handlePublished(result: { workoutsCreated: number; assignmentsCreated: number }) {
+function handlePublished(result: PublishResult) {
   showPublishModal.value = false
-  showToast(`Published! ${result.assignmentsCreated} assignments created across ${result.workoutsCreated} sessions.`)
+  if (result.errors.length) {
+    showToast(`Published, but some sessions failed: ${result.errors[0]}`, 'error')
+    return
+  }
+  const parts = [
+    result.assignmentsCreated && `${result.assignmentsCreated} new`,
+    result.assignmentsUpdated && `${result.assignmentsUpdated} updated`,
+  ].filter(Boolean)
+  showToast(`Published! Athlete sessions: ${parts.join(', ')}.`)
 }
 
 function goBackToList() {

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { isoDate } from '@/utils/dates'
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { getAthleteWorkoutHistory, calculateCompliance } from '@/services/coaching'
 import { formatDistanceToNow } from 'date-fns'
+import { formatSeconds } from '@/utils/setResults'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import PerformanceTrendsChart from '@/components/coach/PerformanceTrendsChart.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -50,8 +52,8 @@ async function fetchCompliance() {
       athleteId.value,
       authStore.user!.id,
       {
-        start: startDate.toISOString().split('T')[0] as string,
-        end: endDate.toISOString().split('T')[0] as string
+        start: isoDate(startDate),
+        end: isoDate(endDate)
       }
     )
     compliance.value = data
@@ -71,8 +73,9 @@ const recentPBs = computed(() => {
       if (result.is_pb) {
         pbs.push({
           exercise: result.exercise?.name || 'Exercise',
-          value: result.weight_used_kg || result.distance_meters || result.duration_seconds,
-          unit: result.weight_used_kg ? 'kg' : result.distance_meters ? 'm' : 's',
+          value: result.weight_used_kg
+            ? `${result.weight_used_kg} kg`
+            : `${result.exercise?.distance_meters ?? ''}m in ${formatSeconds(result.duration_seconds)}`,
           date: completion.completed_at
         })
       }
@@ -168,7 +171,7 @@ const recentPBs = computed(() => {
               </span>
             </div>
             <span class="font-semibold text-peak-600">
-              {{ pb.value }}{{ pb.unit }}
+              {{ pb.value }}
             </span>
           </div>
         </div>

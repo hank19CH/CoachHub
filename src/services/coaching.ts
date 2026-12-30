@@ -46,7 +46,7 @@ export async function getAthleteCompletions(
       ),
       exercise_results(
         *,
-        exercise:exercises(name)
+        exercise:exercises(name, order_index, sets, reps, weight_kg, duration_seconds, distance_meters)
       )
     `)
     .in('athlete_id', athleteIds)

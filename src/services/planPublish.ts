@@ -1,5 +1,14 @@
 import { supabase } from '@/lib/supabase'
 import type { Database, Json } from '@/types/database'
+import {
+  exerciseRowsFromSession,
+  isoDate,
+  orderedWeekIds,
+  sessionDate,
+  sortSessions,
+  type DeliveryBlock,
+  type DeliverySession,
+} from '../../supabase/functions/_shared/planDelivery'
 
 type WorkoutAssignment = Database['public']['Tables']['workout_assignments']['Row']
 
@@ -13,9 +22,19 @@ export interface PublishOptions {
   groupId?: string
 }
 
+interface ExistingAssignment {
+  id: string
+  athlete_id: string
+  plan_session_id: string
+  plan_date: string | null
+  status: string
+}
+
 export interface PublishResult {
   workoutsCreated: number
   assignmentsCreated: number
+  /** Sessions the athlete already had, refreshed with the coach's latest version */
+  assignmentsUpdated: number
   errors: string[]
 }
 
@@ -23,31 +42,20 @@ export const planPublishService = {
   /**
    * Bulk publish a week: creates workout_assignments for all sessions in the week
    * for all specified athletes (or group members).
+   *
+   * Safe to repeat: a session an athlete already has is refreshed if not started, and left alone
+   * once completed or skipped, so publishing twice never doubles a day.
    */
   async publishWeek(options: PublishOptions): Promise<PublishResult> {
     const result: PublishResult = {
       workoutsCreated: 0,
       assignmentsCreated: 0,
+      assignmentsUpdated: 0,
       errors: [],
     }
 
     try {
-      // 1. Get all workouts for this block_week
-      const { data: weekWorkouts, error: wErr } = await supabase
-        .from('workouts')
-        .select('*')
-        .eq('block_week_id', options.blockWeekId)
-        .eq('coach_id', options.coachId)
-        .order('day_index', { ascending: true })
-
-      if (wErr) throw wErr
-
-      if (!weekWorkouts || weekWorkouts.length === 0) {
-        result.errors.push('No sessions found for this week')
-        return result
-      }
-
-      // 2. Resolve group members if groupId provided
+      // 1. Resolve athletes first (group members merged in) so nothing is created for nobody
       let athletes = [...options.athletes]
       if (options.groupId) {
         const { data: members, error: mErr } = await supabase
@@ -73,25 +81,129 @@ export const planPublishService = {
         return result
       }
 
+      // 2. The week's sessions live in plan_sessions (Block Modeler, week editor, Smart Import).
+      //    Each one is delivered as a workout: its linked workout_id, or a snapshot built from
+      //    session_data. Dates match the Planner: start + weekOffset × 7 + day_of_week (0 = Mon).
+      const [{ data: planRow, error: pErr }, { data: sessionRows, error: sErr }] = await Promise.all([
+        supabase.from('plans')
+          .select('start_date, training_blocks(id, order_index, block_weeks(id, week_number))')
+          .eq('id', options.planId)
+          .single(),
+        supabase.from('plan_sessions')
+          .select('id, block_week_id, day_of_week, order_index, session_name, session_data, workout_id')
+          .eq('block_week_id', options.blockWeekId),
+      ]) as [{ data: any; error: any }, { data: DeliverySession[] | null; error: any }]
+      if (pErr) throw pErr
+      if (sErr) throw sErr
+
+      const weekOffset = Math.max(0, orderedWeekIds((planRow?.training_blocks ?? []) as DeliveryBlock[]).indexOf(options.blockWeekId))
+      const start: string = planRow?.start_date ?? isoDate(new Date())
+
+      // What these athletes already have from this week, keyed by athlete + plan session
+      const { data: existingRows, error: exErr } = (await (supabase.from('workout_assignments') as any)
+        .select('id, athlete_id, plan_session_id, plan_date, status')
+        .eq('block_week_id', options.blockWeekId)
+        .not('plan_session_id', 'is', null)
+        .in('athlete_id', athletes.map(a => a.athleteId))) as { data: ExistingAssignment[] | null; error: any }
+      if (exErr) throw exErr
+      const existing = new Map((existingRows ?? []).map(r => [`${r.athlete_id}|${r.plan_session_id}`, r]))
+
+      const weekWorkouts: { id: string; date: string; sessionId: string | null }[] = []
+      for (const session of sortSessions(sessionRows ?? [])) {
+        const date = sessionDate(start, weekOffset, session.day_of_week)
+        if (session.workout_id) {
+          weekWorkouts.push({ id: session.workout_id, date, sessionId: session.id })
+          continue
+        }
+        // Everyone has finished or skipped this one: nothing to deliver, so no new snapshot
+        const settled = athletes.every(a => {
+          const status = existing.get(`${a.athleteId}|${session.id}`)?.status
+          return status && status !== 'pending'
+        })
+        if (settled) continue
+
+        const { data: workout, error: wErr } = (await (supabase.from('workouts') as any)
+          .insert({
+            coach_id: options.coachId,
+            name: session.session_name || 'Session',
+            plan_id: options.planId,
+            block_week_id: options.blockWeekId,
+            day_index: session.day_of_week,
+            is_library: false,
+            is_template: false,
+          })
+          .select('id')
+          .single()) as { data: { id: string } | null; error: any }
+        if (wErr || !workout) {
+          result.errors.push(`Could not create "${session.session_name || 'Session'}": ${wErr?.message ?? 'unknown error'}`)
+          continue
+        }
+        const rows = exerciseRowsFromSession(workout.id, session.session_data)
+        if (rows.length) {
+          const { error: exErr } = await (supabase.from('exercises') as any).insert(rows)
+          if (exErr) {
+            // Don't deliver (or replace a good session with) an empty one
+            result.errors.push(`Exercises for "${session.session_name || 'Session'}": ${exErr.message}`)
+            continue
+          }
+        }
+        weekWorkouts.push({ id: workout.id, date, sessionId: session.id })
+      }
+
+      // Older plans may have workouts tagged with the week directly (pre plan_sessions).
+      if (!sessionRows?.length) {
+        const { data: legacy } = (await supabase
+          .from('workouts')
+          .select('id, day_index')
+          .eq('block_week_id', options.blockWeekId)
+          .eq('coach_id', options.coachId)
+          .order('day_index', { ascending: true })) as { data: { id: string; day_index: number | null }[] | null }
+        for (const w of legacy ?? []) weekWorkouts.push({ id: w.id, date: sessionDate(start, weekOffset, w.day_index ?? 0), sessionId: null })
+      }
+
+      if (weekWorkouts.length === 0) {
+        if (!result.errors.length) {
+          result.errors.push(sessionRows?.length
+            ? 'These athletes have already finished every session in this week.'
+            : 'This week has no sessions yet. Add sessions before publishing.')
+        }
+        return result
+      }
+
       // 3. Create assignments for each workout × each athlete
       const assignments: any[] = []
 
       for (const workout of weekWorkouts) {
         for (const athlete of athletes) {
-          // Calculate assigned date from plan start + week offset + day_index
-          const assignedDate = (workout as any).assigned_date ||
-            new Date().toISOString().split('T')[0]
-
+          const current = workout.sessionId ? existing.get(`${athlete.athleteId}|${workout.sessionId}`) : undefined
+          if (current) {
+            if (current.status !== 'pending') continue
+            const { data: updated, error: uErr } = (await (supabase.from('workout_assignments') as any)
+              .update({
+                workout_id: workout.id,
+                load_modifier: athlete.loadModifier ?? 1.0,
+                // Keep a day the athlete moved to, unless the coach has since moved the session
+                ...(current.plan_date === workout.date ? {} : { assigned_date: workout.date, plan_date: workout.date }),
+              })
+              .eq('id', current.id)
+              .eq('status', 'pending')
+              .select('id')) as { data: { id: string }[] | null; error: any }
+            if (uErr) result.errors.push(`Assignment error: ${uErr.message}`)
+            else result.assignmentsUpdated += updated?.length ?? 0
+            continue
+          }
           assignments.push({
             workout_id: workout.id,
             athlete_id: athlete.athleteId,
             coach_id: options.coachId,
-            assigned_date: assignedDate,
+            assigned_date: workout.date,
             status: 'pending',
             load_modifier: athlete.loadModifier ?? 1.0,
             source: options.groupId ? 'group_publish' : 'plan_publish',
             plan_id: options.planId,
             block_week_id: options.blockWeekId,
+            plan_session_id: workout.sessionId,
+            plan_date: workout.date,
           })
         }
       }
@@ -111,6 +223,8 @@ export const planPublishService = {
       }
 
       result.workoutsCreated = weekWorkouts.length
+
+      if (result.assignmentsCreated + result.assignmentsUpdated === 0) return result
 
       // 5. Create notifications for each athlete
       for (const athlete of athletes) {
