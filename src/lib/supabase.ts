@@ -10,4 +10,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // Note: We use our own TypeScript types from @/types/database rather than
 // the Supabase generic Database type, which requires generated Relationships
 // arrays for each table. Our types are maintained in database.ts.
+/** True when this page was opened from a password-reset email. Read first: the client clears the address. */
+export const openedFromResetLink = /[#&]type=recovery/.test(window.location.hash)
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)

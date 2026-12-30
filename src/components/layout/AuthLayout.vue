@@ -1,4 +1,6 @@
 <script setup lang="ts">
+/** wide: for pages of text rather than a form */
+defineProps<{ wide?: boolean }>()
 </script>
 
 <template>
@@ -31,15 +33,16 @@
       </div>
 
       <!-- Auth form slot -->
-      <div class="w-full max-w-sm">
+      <div class="w-full" :class="wide ? 'max-w-2xl' : 'max-w-sm'">
         <slot />
       </div>
     </div>
 
     <!-- Footer -->
     <div class="relative text-center pb-8 px-6">
-      <p class="text-white/50 text-sm">
-        © 2025 CoachHub. All rights reserved.
+      <p class="text-white/80 text-sm space-x-4">
+        <router-link to="/terms" class="hover:underline">Terms</router-link>
+        <router-link to="/privacy" class="hover:underline">Privacy</router-link>
       </p>
     </div>
   </div>
