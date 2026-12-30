@@ -5,11 +5,16 @@
  * US every evening already counts as tomorrow (and in Australia every morning is still yesterday).
  * Likewise `new Date('2026-12-28')` is UTC midnight; use parseIsoDate for a stored date.
  */
-import { isoDate } from '../../supabase/functions/_shared/planDelivery'
+import { addDays, isoDate, parseIsoDate } from '../../supabase/functions/_shared/planDelivery'
 
-export { addDays, isoDate, parseIsoDate } from '../../supabase/functions/_shared/planDelivery'
+export { addDays, isoDate, nextMonday, parseIsoDate } from '../../supabase/functions/_shared/planDelivery'
 
 /** Today's date where the user is. */
 export function today(): string {
   return isoDate(new Date())
+}
+
+/** The Monday of the week holding this date */
+export function mondayOf(iso: string): string {
+  return addDays(iso, -((parseIsoDate(iso).getDay() + 6) % 7))
 }
