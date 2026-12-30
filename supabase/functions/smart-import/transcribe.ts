@@ -6,6 +6,7 @@
 
 import type Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64'
+import type { Copied } from './partial.ts'
 
 const text = (description: string) => ({ type: 'string', description })
 
@@ -82,6 +83,7 @@ Copy, don't interpret:
 - Copy names and values exactly as written. Don't expand shorthand, convert units, do sums or fill in typical values.
 - Give each value the unit the file gives it, whether that unit is beside the value, in its column heading or in a legend. If a heading says "Rest (min)" and the cell says 2, write "2 min". If the file gives no unit, write the bare number.
 - Put each value in the field it belongs to. "3x10 @ 70%" is sets 3, reps 10, load 70%. "5x30m" is sets 5, distance 30 m. "3x30s" is sets 3, time 30 s. Words that fit no field go in notes.
+- Keep a written note whole. If a number only makes sense with the words around it, such as "80% by the end" or "drop to 60% if sore", leave the whole note in notes and don't put the number in a field.
 - When a value changes from set to set, such as "5,3,1 @ 80,85,90%", write one row for each set. Repeat the exercise name in each.
 
 Laying it out:
@@ -101,7 +103,7 @@ export interface SourceFile {
 
 export type Source = { files: SourceFile[] } | { sheetText: string }
 
-export function toMessage(source: Source): Anthropic.Beta.BetaMessageParam {
+function toMessage(source: Source): Anthropic.Beta.BetaMessageParam {
   if ('sheetText' in source) {
     return {
       role: 'user',
@@ -121,3 +123,12 @@ export function toMessage(source: Source): Anthropic.Beta.BetaMessageParam {
     ],
   }
 }
+
+/** Carries on from a copy that was cut off. The copy goes back as Claude's own earlier answer. */
+export const toMessages = (source: Source, copied: Copied | null): Anthropic.Beta.BetaMessageParam[] => copied
+  ? [
+    toMessage(source),
+    { role: 'assistant', content: JSON.stringify(copied) },
+    { role: 'user', content: 'That copy was cut off, so the program may continue. Copy only the sessions that come after the last one above, in the same way. Don\'t repeat any. If none are left, return no sessions and leave "problem" as "".' },
+  ]
+  : [toMessage(source)]

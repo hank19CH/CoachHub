@@ -8,6 +8,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 export const CLAUDE_MODEL = 'claude-sonnet-5-6'
 /** USD per million tokens */
 const PRICE = { input: 2, output: 10 }
+export const claudeCost = (input: number, output: number) => (input * PRICE.input + output * PRICE.output) / 1e6
 
 /** `message` is safe to show the coach; the details go to the function log. */
 export class ClaudeError extends Error {
@@ -34,14 +35,16 @@ interface Ask {
   effort?: 'low' | 'medium' | 'high'
   /** Edge Functions must answer within 150 s, unless the work runs in the background */
   timeoutMs?: number
+  /** Called as the answer arrives, with all of it so far and the tokens read */
+  onProgress?: (text: string, inputTokens: number) => void
 }
 
-export async function askClaude({ messages, system, schema, maxTokens, effort = 'medium', timeoutMs = 140_000 }: Ask): Promise<ClaudeAnswer> {
+export async function askClaude({ messages, system, schema, maxTokens, effort = 'medium', timeoutMs = 140_000, onProgress }: Ask): Promise<ClaudeAnswer> {
   if (!Deno.env.get('ANTHROPIC_API_KEY')) throw new ClaudeError('AI features are not set up yet.', 503)
   const signal = AbortSignal.timeout(timeoutMs)
   let message: Anthropic.Beta.BetaMessage
   try {
-    message = await new Anthropic().beta.messages.stream({
+    const stream = new Anthropic().beta.messages.stream({
       model: CLAUDE_MODEL,
       max_tokens: maxTokens,
       system,
@@ -50,7 +53,9 @@ export async function askClaude({ messages, system, schema, maxTokens, effort = 
       // If a safety check wrongly declines a request, Anthropic retries it on another Sonnet
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-    }, { signal }).finalMessage()
+    }, { signal })
+    if (onProgress) stream.on('text', (_, soFar) => onProgress(soFar, stream.currentMessage?.usage.input_tokens ?? 0))
+    message = await stream.finalMessage()
   } catch (error) {
     if (signal.aborted) throw new ClaudeError('This took too long to finish.', 504, true)
     const status = error instanceof Anthropic.APIError ? error.status : undefined
@@ -76,7 +81,7 @@ export async function askClaude({ messages, system, schema, maxTokens, effort = 
     model: message.model,
     inputTokens,
     outputTokens: usage.output_tokens,
-    costUsd: (inputTokens * PRICE.input + usage.output_tokens * PRICE.output) / 1e6,
+    costUsd: claudeCost(inputTokens, usage.output_tokens),
   }
 }
 
