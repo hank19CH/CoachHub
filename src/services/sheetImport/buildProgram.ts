@@ -32,6 +32,12 @@ export interface ImportIssue {
   rows: string[]
 }
 
+/** "No exercise name, so the row was left out (row 4, row 9 and 12 more)." */
+export function issueText({ message, rows }: ImportIssue, max = 6): string {
+  const more = rows.length - max
+  return `${message} (${rows.slice(0, max).join(', ')}${more > 0 ? ` and ${more} more` : ''}).`
+}
+
 export interface BuildOutput {
   result: ImportResult
   sessions: number
@@ -211,7 +217,7 @@ export function buildProgram(sheets: Sheet[], match: SheetMatch, opts: BuildOpti
     let previous: Row | null = null
     sheet.rows.forEach((cells, r) => {
       if (r === match.headerRow || isRepeatedHeader(cells, header)) return
-      const where = sheets.length > 1 ? `${sheet.name} ${r + 1}` : String(r + 1)
+      const where = sheet.rowNames?.[r] ?? (sheets.length > 1 ? `${sheet.name} row ${r + 1}` : `row ${r + 1}`)
       const filled = cells.flatMap((c, i) => (c ? [{ c, i }] : []))
       if (!filled.length) return
       const at = (f: SheetField) => { const k = col(f); return k ? cells[k.index] ?? null : null }

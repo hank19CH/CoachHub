@@ -10,17 +10,24 @@ import {
   FIELD_GROUPS, FIELD_UNITS, applySavedMatch, duplicateFields, fieldLabel, layoutKey, looksSideBySide, matchSheet, saveMatch,
   type SheetColumn, type SheetField, type SheetMatch,
 } from '@/services/sheetImport/matchColumns'
-import { buildProgram, parseLabel, type ImportIssue } from '@/services/sheetImport/buildProgram'
+import { buildProgram, issueText, parseLabel, type ImportIssue } from '@/services/sheetImport/buildProgram'
 import { mondayOf, nextMonday, parseIsoDate } from '@/utils/dates'
 
 const props = defineProps<{
   sheets: Sheet[]
-  fileName: string
+  /** Suggested name, from the file */
+  programName: string
+  /** Copied from a PDF, photo or messy sheet by AI, so it has no rows or tabs the coach would know */
+  transcribed?: boolean
+  /** AI imports left this month, or null if unknown */
+  aiLeft: number | null
+  aiBusy?: boolean
   coachId: string
   glossary: Record<string, string>
 }>()
 const emit = defineEmits<{
   confirm: [result: ImportResult, issues: ImportIssue[]]
+  readWithAi: [tabs: Sheet[]]
   cancel: []
 }>()
 
@@ -44,7 +51,8 @@ const isPiece = (name: string) => { const l = parseLabel(name); return !!(l?.wee
 /** Start from one tab, together with the other weeks or days of the same program */
 function useTab(i: number) {
   match.value = matchSheet(props.sheets[i]!)
-  remembered.value = !!match.value && applySavedMatch(props.coachId, match.value)
+  // Every AI import has the same headings, so a unit remembered from one says nothing about the next
+  remembered.value = !props.transcribed && !!match.value && applySavedMatch(props.coachId, match.value)
   excluded.value = []
   dayMap.value = {}
   selected.value = props.sheets.flatMap((s, j) =>
@@ -62,8 +70,8 @@ const visibleTabs = computed(() => (showAllTabs.value || !programTabs.length ? p
 
 const defaultName = computed(() => programTabs.length > 1 && selected.value.length === 1 && !isPiece(props.sheets[selected.value[0]!]!.name)
   ? props.sheets[selected.value[0]!]!.name
-  : props.fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim())
-const programName = computed({ get: () => typedName.value ?? defaultName.value, set: v => { typedName.value = v } })
+  : props.programName)
+const name = computed({ get: () => typedName.value ?? defaultName.value, set: v => { typedName.value = v } })
 
 function toggleTab(i: number) {
   if (selected.value.includes(i)) {
@@ -88,7 +96,7 @@ function setField(col: SheetColumn, field: SheetField) {
 }
 
 const build = computed(() => match.value && buildProgram(selected.value.map(i => props.sheets[i]!), match.value, {
-  programName: programName.value.trim() || 'Imported program',
+  programName: name.value.trim() || 'Imported program',
   dayMap: dayMap.value,
   excluded: match.value.columns.some(c => c.field === 'filter') ? excluded.value : [],
   glossary: props.glossary,
@@ -121,7 +129,7 @@ const summary = computed(() => build.value
 
 function confirm() {
   if (blocker.value || !match.value || !build.value) return
-  saveMatch(props.coachId, match.value)
+  if (!props.transcribed) saveMatch(props.coachId, match.value)
   emit('confirm', { ...build.value.result, startDate: startDate.value || undefined }, build.value.issues)
 }
 
@@ -131,10 +139,13 @@ const inputClass = 'w-full text-sm px-3 py-2 border rounded-lg bg-white focus:ou
 <template>
   <div class="space-y-6">
     <div>
-      <h2 class="text-lg font-bold text-gray-900">Match your columns</h2>
+      <h2 class="text-lg font-bold text-gray-900">{{ transcribed ? 'Check what we read' : 'Match your columns' }}</h2>
       <p class="text-sm text-gray-600 mt-1">
-        {{ remembered ? 'Set the way you matched this layout last time.' : 'Check what each column in your file means.' }}
-        Values are copied exactly as you wrote them.
+        <template v-if="transcribed">Your file was copied into these columns. You'll see every session next, so compare it with your file before you save.</template>
+        <template v-else>
+          {{ remembered ? 'Set the way you matched this layout last time.' : 'Check what each column in your file means.' }}
+          Values are copied exactly as you wrote them.
+        </template>
       </p>
     </div>
 
@@ -162,14 +173,14 @@ const inputClass = 'w-full text-sm px-3 py-2 border rounded-lg bg-white focus:ou
     <template v-if="match">
       <div v-if="looksSideBySide(match)" class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
         This tab repeats columns such as Sets or Reps, which usually means weeks are laid out side by side.
-        Only one set of columns can be imported. To bring in every week, put them under each other or use the template.
+        Column matching can only bring in one set. AI can read the whole layout.
       </div>
 
       <!-- Columns -->
       <div>
         <div class="flex items-center justify-between gap-3 mb-2">
           <h3 class="text-sm font-semibold text-gray-900">Columns</h3>
-          <label class="flex items-center gap-2 text-xs text-gray-500">
+          <label v-if="!transcribed" class="flex items-center gap-2 text-xs text-gray-500">
             Column names are in row
             <input
               type="number" min="1" :value="match.headerRow + 1"
@@ -250,7 +261,7 @@ const inputClass = 'w-full text-sm px-3 py-2 border rounded-lg bg-white focus:ou
       <div class="grid sm:grid-cols-2 gap-4">
         <label class="block text-sm font-medium text-gray-700">
           Program name
-          <input v-model="programName" type="text" :class="[inputClass, 'mt-1 border-gray-200 font-normal']" />
+          <input v-model="name" type="text" :class="[inputClass, 'mt-1 border-gray-200 font-normal']" />
         </label>
         <label v-if="isPlan" class="block text-sm font-medium text-gray-700">
           Week 1 starts
@@ -264,13 +275,27 @@ const inputClass = 'w-full text-sm px-3 py-2 border rounded-lg bg-white focus:ou
         <p class="text-sm font-semibold text-summit-700">{{ summary }}</p>
         <ul v-if="build.issues.length" class="mt-2 space-y-1 text-xs text-gray-700">
           <li v-for="issue in build.issues" :key="issue.message">
-            {{ issue.message }} ({{ issue.rows[0]?.startsWith('week') ? '' : 'row ' }}{{ issue.rows.slice(0, 6).join(', ') }}{{ issue.rows.length > 6 ? ` and ${issue.rows.length - 6} more` : '' }}).
+            {{ issueText(issue) }}
           </li>
         </ul>
       </div>
     </template>
 
     <p v-if="blocker" role="status" class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-4">{{ blocker }}</p>
+
+    <div v-if="!transcribed" class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+      <p class="text-sm text-gray-600 min-w-0">
+        Doesn't fit in columns?
+        <span class="block text-xs text-gray-500">
+          {{ aiLeft === 0 ? "You've used your AI imports for this month." : `AI can read ${selected.length === 1 ? 'this tab' : 'these tabs'} instead. Uses 1 of ${aiLeft ?? 'your'}${aiLeft === null ? ' monthly imports' : ' left this month'}.` }}
+        </span>
+      </p>
+      <button
+        type="button" :disabled="aiLeft === 0 || aiBusy"
+        class="text-sm font-medium px-4 py-2 rounded-lg border border-summit-200 text-summit-700 hover:bg-summit-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        @click="emit('readWithAi', selected.map(i => sheets[i]!))"
+      >{{ aiBusy ? 'Starting…' : 'Read with AI' }}</button>
+    </div>
 
     <div class="flex gap-3">
       <button
