@@ -68,6 +68,17 @@ onMounted(async () => {
 
       <!-- Right side actions -->
       <div class="flex items-center gap-2">
+        <!-- Search -->
+        <router-link
+          to="/explore"
+          class="p-2 rounded-full hover:bg-gray-100 transition-colors"
+          aria-label="Find people"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </router-link>
+
         <!-- Notifications (mobile shows in bottom nav, but keep icon here for tablet) -->
         <router-link
           to="/notifications"

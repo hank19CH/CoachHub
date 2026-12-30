@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import type { FollowStatus } from '@/types/database'
+import type { FollowStatus, UserType } from '@/types/database'
 import { reportActionError } from '@/utils/errorReporting'
 
 // ============================================
@@ -183,6 +183,34 @@ export async function acceptFollowRequest(followId: string) {
   return true
 }
 
+/** Decline a follow request, or remove an existing follower. */
+export async function removeFollower(followId: string) {
+  const { error } = await supabase.from('follows').delete().eq('id', followId)
+
+  if (error) {
+    console.error('Error removing follower:', error)
+    return false
+  }
+
+  return true
+}
+
+export interface FollowRequest {
+  follow_id: string
+  requested_at: string
+  id: string
+  username: string
+  display_name: string
+  avatar_url: string | null
+}
+
+/** Requests waiting for the signed-in user. Private requesters are included. */
+export async function getFollowRequests(): Promise<FollowRequest[]> {
+  const { data, error } = await (supabase as any).rpc('get_follow_requests')
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
 export async function getFollowers(userId: string, limit = 50) {
   const { data } = await supabase
     .from('follows')
@@ -211,6 +239,39 @@ export async function getFollowing(userId: string, limit = 50) {
     const following = Array.isArray(follow.following) ? follow.following[0] : follow.following
     return { ...follow, following }
   })
+}
+
+// ============================================
+// Finding people
+// ============================================
+
+/** The few fields anyone signed in can see, even for a private account. */
+export interface AccountCard {
+  id: string
+  username: string
+  display_name: string
+  avatar_url: string | null
+  user_type: UserType
+  is_private: boolean
+}
+
+export interface PersonResult extends AccountCard {
+  follow_status: FollowStatus | null
+}
+
+/** Search by name or username. Fewer than 2 characters returns nothing. */
+export async function searchPeople(text: string): Promise<PersonResult[]> {
+  const { data, error } = await (supabase as any).rpc('search_people', { search_text: text })
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
+export async function getAccountCard(username: string): Promise<AccountCard | null> {
+  const { data, error } = await (supabase as any)
+    .rpc('get_account_card', { account_username: username })
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data
 }
 
 // ============================================
