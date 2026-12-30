@@ -751,6 +751,10 @@ Social feed posts.
 | comments_count | `integer` | YES | `0` | Denormalized counter, maintained by `trg_comments_sync_post_count` — client writes are ignored |
 | created_at | `timestamptz` | YES | `now()` | |
 | updated_at | `timestamptz` | YES | `now()` | |
+| workout_card | `jsonb` | YES | — | What a shared workout shows. Written by the database from the athlete's share choices when the post is made |
+| topic | `text` | YES | — | One of `src/config/topics.ts`, max 40 characters |
+| edited_at | `timestamptz` | YES | — | Set by the database when `content` changes |
+| moment_key | `text` | YES | — | The best or milestone a ready-made post came from, so it isn't offered twice |
 
 **Indexes:** `idx_posts_created`, `idx_posts_author_created`, `idx_posts_visibility`, `idx_posts_type_workout` (partial)
 
@@ -800,6 +804,16 @@ Threaded comments on posts.
 | updated_at | `timestamptz` | YES | `now()` | |
 
 **Indexes:** `idx_comments_post(post_id, created_at)`
+
+---
+
+### `user_interests`
+What a person said they are into. Only they can read it.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| **user_id** | `uuid` PK | NO | — | FK → profiles |
+| **topic** | `text` PK | NO | — | One of `src/config/topics.ts` |
 
 ---
 
@@ -1160,9 +1174,9 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 
 | Bucket | Purpose | Access Policy |
 |--------|---------|---------------|
-| `post-media` | Social post images/videos | Owner read/write via auth.uid() |
+| `post-media` | Social post images/videos | Private. Owner writes; anyone who can see the post can read. `src/services/media.ts` makes the signed links |
 | `program-imports` | Uploaded training files (Excel, CSV, PDF, images) | Coach upload/read via folder = auth.uid() |
-| `message-attachments` | Chat file attachments | Participant read/write |
+| `message-attachments` | Chat file attachments | Private. The two people in the chat |
 
 ---
 
@@ -1191,6 +1205,15 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `skip_blocked_notifications()` | `trigger` | Drops notifications between blocked accounts, except coaching ones |
 | `get_blocked_accounts()` | `table` | Accounts the signed-in user has blocked |
 | `submit_report(type, id, reason, details)` | `void` | Saves a report with a snapshot; 20 a day per person (raises `rate_limited`) |
+| `can_reply_to(parent, post)` | `boolean` | The parent comment is on that post and its author isn't blocked, for RLS |
+| `can_see_post_file(path)` | `boolean` | The file belongs to a post the viewer can see, for storage policies |
+| `build_workout_card(completion)` | `jsonb` | What the athlete chose to share from a session (not callable from the app) |
+| `guard_post_content()` | `trigger` | Writes `workout_card` and `edited_at`; refuses someone else's session |
+| `notify_post_comment()` | `trigger` | Notifies the post's author, and the comment's author on a reply |
+| `get_share_moments()` | `table` | The signed-in athlete's recent bests and milestones not yet posted |
+| `rank_posts(page_size, skip, only_new_people)` | `table` | Post ids for For You and Explore, best first |
+| `get_suggested_people(max)` | `table` | Public accounts to follow, with the reason |
+| `get_follow_counts(account)` | `table` | Follower and following counts (follow rows are only readable by the two people) |
 | `notify_new_follower()` | `trigger` | Notifies on a follow, a request and an accepted request |
 | `accept_requests_when_public()` | `trigger` | Accepts waiting requests when a private account goes public |
 | `guard_athlete_assignment_update()` | `trigger` | Athletes may only change a session's status and day |
@@ -1204,6 +1227,7 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `trg_likes_sync_post_count` | `likes` | AFTER INSERT OR DELETE | `sync_post_likes_count()` |
 | `trg_comments_sync_post_count` | `comments` | AFTER INSERT OR DELETE | `sync_post_comments_count()` |
 | `trg_posts_guard_counters` | `posts` | BEFORE INSERT OR UPDATE OF likes_count, comments_count | `guard_post_counters()` |
+| `trg_posts_guard_content` | `posts` | BEFORE INSERT OR UPDATE | `guard_post_content()` |
 | `trg_follows_guard_write` | `follows` | BEFORE INSERT OR UPDATE | `guard_follow_write()` |
 | `on_new_follow` | `follows` | AFTER INSERT OR UPDATE OF status | `notify_new_follower()` |
 | `trg_blocks_apply` | `blocks` | AFTER INSERT | `apply_block()` |

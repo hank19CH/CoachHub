@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import FollowButton from '@/components/social/FollowButton.vue'
+import PostCard from '@/components/feed/PostCard.vue'
+import SuggestedPeople from '@/components/social/SuggestedPeople.vue'
+import { getPostsToDiscover, type FeedPost } from '@/services/feed'
 import { searchPeople, type PersonResult } from '@/services/social'
 
 const query = ref('')
@@ -44,6 +47,15 @@ async function search() {
   }
 }
 
+const posts = ref<FeedPost[]>([])
+onMounted(async () => {
+  try {
+    posts.value = await getPostsToDiscover()
+  } catch (e) {
+    console.error('Error loading posts to discover:', e)
+  }
+})
+
 onUnmounted(() => clearTimeout(timer))
 
 const roleLabel = { coach: 'Coach', athlete: 'Athlete', follower: '' }
@@ -69,7 +81,21 @@ const roleLabel = { coach: 'Coach', athlete: 'Athlete', follower: '' }
     </div>
     <p v-else-if="searching && !results.length" class="px-4 text-sm text-gray-500">Searching…</p>
     <p v-else-if="searched && !results.length" class="px-4 text-sm text-gray-600">Nobody found for “{{ query.trim() }}”.</p>
-    <p v-else-if="!results.length" class="px-4 text-sm text-gray-600">Find coaches, athletes and friends to follow.</p>
+    <div v-else-if="!results.length" class="space-y-6">
+      <SuggestedPeople />
+      <section v-if="posts.length" aria-labelledby="new-posts" class="px-4">
+        <h2 id="new-posts" class="font-display text-lg font-bold text-gray-900 mb-2">Posts from people you don't follow yet</h2>
+        <div class="space-y-4">
+          <PostCard
+            v-for="post in posts"
+            :key="post.id"
+            :post="post"
+            @blocked="id => posts = posts.filter(p => p.author_id !== id)"
+          />
+        </div>
+      </section>
+      <p v-else class="px-4 text-sm text-gray-600">Find coaches, athletes and friends to follow.</p>
+    </div>
 
     <ul v-else class="divide-y divide-gray-100">
       <li v-for="p in results" :key="p.id" class="flex items-center gap-3 px-4 py-3">

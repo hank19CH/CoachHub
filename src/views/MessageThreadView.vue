@@ -11,6 +11,7 @@ import {
   subscribeToConversation,
   uploadMessageAttachment
 } from '@/services/messages'
+import { signFiles } from '@/services/media'
 import { reportActionError } from '@/utils/errorReporting'
 import type { Message, Conversation } from '@/services/messages'
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -21,6 +22,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const messages = ref<Message[]>([])
+/** Stored address → link that opens the photo or video */
+const files = ref(new Map<string, string | null>())
 const newMessage = ref('')
 const loading = ref(true)
 const sending = ref(false)
@@ -33,6 +36,11 @@ const textareaRef = ref<HTMLTextAreaElement>()
 let channel: RealtimeChannel | null = null
 
 const conversationId = computed(() => route.params.id as string)
+
+watch(() => messages.value.length, async () => {
+  const missing = messages.value.map(m => m.attachment_url).filter(url => url && !files.value.has(url))
+  if (missing.length) files.value = new Map([...files.value, ...await signFiles(missing)])
+})
 
 const otherParticipant = computed(() => {
   if (!conversation.value || !authStore.user) return null
@@ -291,14 +299,14 @@ function autoResize(event: Event) {
               <div v-if="message.attachment_url" class="mb-1.5">
                 <img
                   v-if="message.attachment_type === 'image'"
-                  :src="message.attachment_url"
+                  :src="files.get(message.attachment_url) ?? undefined"
                   alt="Attachment"
-                  class="rounded-lg max-w-full cursor-pointer"
+                  class="rounded-lg max-w-full"
                   loading="lazy"
                 />
                 <video
                   v-else-if="message.attachment_type === 'video'"
-                  :src="message.attachment_url"
+                  :src="files.get(message.attachment_url) ?? undefined"
                   controls
                   class="rounded-lg max-w-full"
                 ></video>

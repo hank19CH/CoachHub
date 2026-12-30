@@ -55,12 +55,11 @@ export async function getPostLikers(postId: string, limit = 20) {
 // Comments
 // ============================================
 
-export async function getPostComments(postId: string, limit = 50) {
+export async function getPostComments(postId: string, limit = 200) {
   const { data, error } = await supabase
     .from('comments')
     .select('*, author:profiles!author_id(id, username, display_name, avatar_url)')
     .eq('post_id', postId)
-    .is('parent_id', null)
     .order('created_at', { ascending: true })
     .limit(limit)
 
@@ -278,6 +277,50 @@ export async function getAccountCard(username: string): Promise<AccountCard | nu
   return data
 }
 
+export interface SuggestedPerson extends Omit<AccountCard, 'is_private'> {
+  mutual_count: number
+  shared_sport: string | null
+  shared_topic: string | null
+}
+
+/** Public accounts worth following, best match first. */
+export async function getSuggestedPeople(max = 10): Promise<SuggestedPerson[]> {
+  const { data, error } = await (supabase as any).rpc('get_suggested_people', { max_results: max })
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
+export async function getFollowCounts(userId: string): Promise<{ followers: number; following: number }> {
+  const { data, error } = await (supabase as any).rpc('get_follow_counts', { account: userId }).maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ?? { followers: 0, following: 0 }
+}
+
+// ============================================
+// Interests
+// ============================================
+
+export async function getInterests(userId: string): Promise<string[]> {
+  const { data, error } = await (supabase as any).from('user_interests').select('topic').eq('user_id', userId)
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((r: { topic: string }) => r.topic)
+}
+
+/** Replaces the person's interests with this list. */
+export async function saveInterests(userId: string, topics: string[]): Promise<void> {
+  const before = await getInterests(userId)
+  const removed = before.filter(t => !topics.includes(t))
+  const added = topics.filter(t => !before.includes(t))
+  if (removed.length) {
+    const { error } = await (supabase as any).from('user_interests').delete().eq('user_id', userId).in('topic', removed)
+    if (error) throw new Error(error.message)
+  }
+  if (added.length) {
+    const { error } = await (supabase as any).from('user_interests').insert(added.map(topic => ({ user_id: userId, topic })))
+    if (error) throw new Error(error.message)
+  }
+}
+
 // ============================================
 // Delete Post
 // ============================================
@@ -305,79 +348,4 @@ export async function deletePost(postId: string, authorId: string): Promise<bool
   }
 
   return true
-}
-
-// ============================================
-// Feed with Following filter
-// ============================================
-
-export async function getFollowingFeed(userId: string, limit = 25, offset = 0) {
-  // First get list of users we follow
-  const { data: follows } = await supabase
-    .from('follows')
-    .select('following_id')
-    .eq('follower_id', userId)
-    .eq('status', 'active')
-
-  if (!follows || follows.length === 0) return []
-
-  const followingIds = follows.map((f: any) => f.following_id)
-  // Include own posts too
-  followingIds.push(userId)
-
-  const { data, error } = await supabase
-    .from('posts')
-    .select(`
-      *,
-      author:profiles!author_id(*),
-      media:post_media(*),
-      workout_completion:workout_completions!posts_workout_completion_id_fkey(
-        id, duration_minutes, overall_rpe, has_pb, completed_at,
-        shared_exercise_ids, share_settings,
-        assignment:workout_assignments!workout_completions_assignment_id_fkey(
-          workout:workouts!workout_assignments_workout_id_fkey(id, name, description)
-        )
-      )
-    `)
-    .in('author_id', followingIds)
-    .in('visibility', ['public', 'followers'])
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1)
-
-  if (error) {
-    console.error('Error fetching following feed:', error)
-    return []
-  }
-
-  return data || []
-}
-
-// ============================================
-// Single Post fetch (for PostDetailView)
-// ============================================
-
-export async function getPostById(postId: string) {
-  const { data, error } = await supabase
-    .from('posts')
-    .select(`
-      *,
-      author:profiles!author_id(*),
-      media:post_media(*),
-      workout_completion:workout_completions!posts_workout_completion_id_fkey(
-        id, duration_minutes, overall_rpe, has_pb, completed_at,
-        shared_exercise_ids, share_settings,
-        assignment:workout_assignments!workout_completions_assignment_id_fkey(
-          workout:workouts!workout_assignments_workout_id_fkey(id, name, description)
-        )
-      )
-    `)
-    .eq('id', postId)
-    .single()
-
-  if (error) {
-    console.error('Error fetching post:', error)
-    return null
-  }
-
-  return data
 }

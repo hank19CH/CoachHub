@@ -56,6 +56,31 @@ export interface ShareSettings {
   highlight_pbs_only?: boolean
 }
 
+/** What a shared workout post shows. Written by the database from the athlete's share choices. */
+export interface WorkoutCardData {
+  workoutName: string
+  duration: number | null
+  completedAt?: string
+  exercises: {
+    name: string
+    sets?: number | null
+    reps?: string | null
+    weight?: number | null
+    duration?: number | null
+    distance?: number | null
+    isPb: boolean
+  }[]
+  shareSettings: {
+    show_duration: boolean
+    show_rpe: boolean
+    show_workout_name: boolean
+    show_exercise_details: boolean
+    highlight_pbs_only: boolean
+  }
+  overallRpe?: number | null
+  pbCount: number
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -246,6 +271,10 @@ export interface Database {
           comments_count: number
           created_at: string
           updated_at: string
+          workout_card: WorkoutCardData | null
+          topic: string | null
+          edited_at: string | null
+          moment_key: string | null
         }
         Insert: {
           id?: string
@@ -259,6 +288,8 @@ export interface Database {
           comments_count?: number
           created_at?: string
           updated_at?: string
+          topic?: string | null
+          moment_key?: string | null
         }
         Update: {
           content?: string | null
@@ -269,6 +300,7 @@ export interface Database {
           likes_count?: number
           comments_count?: number
           updated_at?: string
+          topic?: string | null
         }
       }
       post_media: {

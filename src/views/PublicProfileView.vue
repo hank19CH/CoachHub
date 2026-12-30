@@ -8,10 +8,7 @@ import { trackEvent } from '@/utils/analytics'
 import type { Profile, CoachProfile, UserStreak } from '@/types/database'
 import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
-import SafetyMenu from '@/components/social/SafetyMenu.vue'
-import { getOrCreateConversation } from '@/services/messages'
-
-const startingConversation = ref(false)
+import { getPostsBy, type FeedPost } from '@/services/feed'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,7 +18,7 @@ const username = computed(() => route.params.username as string)
 const profile = ref<Profile | null>(null)
 const coachProfile = ref<CoachProfile | null>(null)
 const streak = ref<UserStreak | null>(null)
-const posts = ref<any[]>([])
+const posts = ref<FeedPost[]>([])
 const loading = ref(true)
 const postsLoading = ref(true)
 
@@ -33,10 +30,6 @@ const initials = computed(() => {
     .join('')
     .toUpperCase()
     .slice(0, 2)
-})
-
-const isOwnProfile = computed(() => {
-  return profile.value?.id === authStore.user?.id
 })
 
 async function loadProfile() {
@@ -78,98 +71,7 @@ async function loadProfile() {
 async function loadPosts(authorId: string) {
   try {
     postsLoading.value = true
-    const { data, error } = await supabase
-      .from('posts')
-      .select(`
-        *,
-        author:profiles!author_id(*),
-        media:post_media(*),
-        workout_completion:workout_completions!posts_workout_completion_id_fkey(
-          id,
-          duration_minutes,
-          overall_rpe,
-          has_pb,
-          completed_at,
-          shared_exercise_ids,
-          share_settings,
-          assignment:workout_assignments!workout_completions_assignment_id_fkey(
-            workout:workouts!workout_assignments_workout_id_fkey(
-              id,
-              name,
-              description
-            )
-          )
-        )
-      `)
-      .eq('author_id', authorId)
-      .eq('visibility', 'public')
-      .order('created_at', { ascending: false })
-      .limit(20)
-
-    if (error) throw error
-
-    // Normalize relations: untyped supabase returns single FK relations as arrays
-    const fetchedPosts: any[] = (data || []).map((post: any) => {
-      const author = Array.isArray(post.author) ? post.author[0] : post.author
-      const media = post.media || []
-      let wc = Array.isArray(post.workout_completion)
-        ? post.workout_completion[0] ?? null
-        : post.workout_completion ?? null
-
-      if (wc) {
-        const assignment = Array.isArray(wc.assignment) ? wc.assignment[0] ?? null : wc.assignment ?? null
-        if (assignment) {
-          assignment.workout = Array.isArray(assignment.workout) ? assignment.workout[0] ?? null : assignment.workout ?? null
-        }
-        wc = { ...wc, assignment }
-      }
-
-      return { ...post, author, media, workout_completion: wc }
-    })
-
-    // Fetch exercise results for workout posts
-    const workoutPosts = fetchedPosts.filter(
-      (p: any) => p.post_type === 'workout' && p.workout_completion
-    )
-    if (workoutPosts.length > 0) {
-      const completionIds = workoutPosts.map((p: any) => p.workout_completion.id)
-      const { data: exerciseResults } = await supabase
-        .from('exercise_results')
-        .select(`
-          id,
-          completion_id,
-          is_pb,
-          exercise:exercises!exercise_results_exercise_id_fkey(
-            id, name, sets, reps, weight_kg, duration_seconds, distance_meters
-          )
-        `)
-        .in('completion_id', completionIds)
-
-      if (exerciseResults) {
-        for (const er of exerciseResults as any[]) {
-          if (Array.isArray(er.exercise)) er.exercise = er.exercise[0] ?? null
-        }
-
-        const resultsByCompletion = new Map<string, any[]>()
-        for (const er of exerciseResults as any[]) {
-          const list = resultsByCompletion.get(er.completion_id) || []
-          list.push(er)
-          resultsByCompletion.set(er.completion_id, list)
-        }
-        for (const post of fetchedPosts) {
-          if (post.workout_completion) {
-            const sharedIds = post.workout_completion.shared_exercise_ids as string[] | null
-            let results = resultsByCompletion.get(post.workout_completion.id) || []
-            if (sharedIds && sharedIds.length > 0) {
-              results = results.filter((er: any) => sharedIds.includes(er.exercise?.id))
-            }
-            post.workout_completion.exercise_results = results
-          }
-        }
-      }
-    }
-
-    posts.value = fetchedPosts
+    posts.value = await getPostsBy(authorId)
   } catch (error) {
     console.error('Error loading posts:', error)
   } finally {
@@ -177,21 +79,10 @@ async function loadPosts(authorId: string) {
   }
 }
 
-async function startConversation() {
-  if (!authStore.user || !profile.value || startingConversation.value) return
-  startingConversation.value = true
-  try {
-    const conversation = await getOrCreateConversation(authStore.user.id, profile.value.id)
-    router.push(`/messages/${conversation.id}`)
-  } catch (e) {
-    console.error('Error starting conversation:', e)
-  } finally {
-    startingConversation.value = false
-  }
-}
-
 onMounted(() => {
-  loadProfile()
+  // Signed-in people get the full profile, with follow, message and counts
+  if (authStore.user) router.replace(`/profile/${username.value}`)
+  else loadProfile()
 })
 </script>
 
@@ -321,7 +212,7 @@ onMounted(() => {
             Visit website
           </a>
 
-          <div v-if="coachProfile.accepts_athletes && !isOwnProfile">
+          <div v-if="coachProfile.accepts_athletes">
             <span class="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -333,26 +224,9 @@ onMounted(() => {
 
         <!-- Action buttons -->
         <div class="mt-6 flex gap-3 justify-center">
-          <template v-if="isOwnProfile">
-            <router-link to="/settings" class="btn-secondary">Edit Profile</router-link>
-          </template>
-          <template v-else>
-            <button class="btn-primary">Follow</button>
-            <button
-              class="btn-secondary"
-              :disabled="startingConversation"
-              @click="startConversation"
-            >
-              {{ startingConversation ? 'Opening...' : 'Message' }}
-            </button>
-            <SafetyMenu
-              target="profile"
-              :target-id="profile.id"
-              :user-id="profile.id"
-              :username="profile.username"
-              @blocked="router.replace('/')"
-            />
-          </template>
+          <router-link :to="{ path: '/login', query: { redirect: `/profile/${profile.username}` } }" class="btn-primary">
+            Sign in to follow
+          </router-link>
         </div>
       </div>
 
@@ -379,7 +253,6 @@ onMounted(() => {
             v-for="post in posts"
             :key="post.id"
             :post="post"
-            @blocked="router.replace('/')"
           />
         </div>
       </div>
