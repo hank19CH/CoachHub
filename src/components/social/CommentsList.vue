@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import SafetyMenu from '@/components/social/SafetyMenu.vue'
 
 export interface CommentWithAuthor {
   id: string
@@ -23,6 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'delete', commentId: string): void
+  (e: 'blocked', userId: string): void
 }>()
 
 const authStore = useAuthStore()
@@ -53,6 +55,7 @@ function getInitials(name: string) {
 }
 
 function goToProfile(username: string) {
+  if (!username) return // private account
   router.push(`/profile/${username}`)
 }
 </script>
@@ -99,7 +102,7 @@ function goToProfile(username: string) {
             @click="goToProfile(comment.author.username)"
             class="font-semibold text-gray-900 hover:underline"
           >
-            {{ comment.author.username }}
+            {{ comment.author.username || comment.author.display_name }}
           </button>
           <span class="ml-1 text-gray-700">{{ comment.content }}</span>
         </p>
@@ -114,6 +117,14 @@ function goToProfile(username: string) {
           </button>
         </div>
       </div>
+
+      <SafetyMenu
+        target="comment"
+        :target-id="comment.id"
+        :user-id="comment.author_id"
+        :username="comment.author.username"
+        @blocked="emit('blocked', $event)"
+      />
     </div>
   </div>
 </template>

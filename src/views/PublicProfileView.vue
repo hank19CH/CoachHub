@@ -8,6 +8,7 @@ import { trackEvent } from '@/utils/analytics'
 import type { Profile, CoachProfile, UserStreak } from '@/types/database'
 import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
+import SafetyMenu from '@/components/social/SafetyMenu.vue'
 import { getOrCreateConversation } from '@/services/messages'
 
 const startingConversation = ref(false)
@@ -344,6 +345,13 @@ onMounted(() => {
             >
               {{ startingConversation ? 'Opening...' : 'Message' }}
             </button>
+            <SafetyMenu
+              target="profile"
+              :target-id="profile.id"
+              :user-id="profile.id"
+              :username="profile.username"
+              @blocked="router.replace('/')"
+            />
           </template>
         </div>
       </div>
@@ -371,6 +379,7 @@ onMounted(() => {
             v-for="post in posts"
             :key="post.id"
             :post="post"
+            @blocked="router.replace('/')"
           />
         </div>
       </div>

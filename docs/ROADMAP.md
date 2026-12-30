@@ -5,10 +5,14 @@
 
 ## Guiding order
 
-1. **Ship the beta** (Layer 0) — real coaches using it is worth more than any feature.
-2. **Coach storefront** (Layer 2, pulled forward — approved 2026-11-03) — coaches earning on the platform makes them stay.
-3. **Testing + leaderboards** (Layer 1) — the founding insight and the moat; protocols researched first (`TESTING_PROTOCOLS.md`).
-4. **Multi-sport, devices, partners, centres** (Layers 3–4) — built on the same testing and session foundations.
+Set by Henry on 2026-12-30. The sprints below keep their scope; this decides what comes first.
+
+1. **Coach and athlete use** — finish Sprint 14.5, plus: coach feedback visible to athletes, coach videos on exercises (from Sprint 21), Sonnet import, readiness check-in, leave a coach, delete account, error alerts, automatic tests.
+2. **Social** — report and block, comment replies, post editing, interests and suggestions, sharing from coaching with the athlete's agreement, private media, phone alerts.
+3. **Selling programs and services** — Sprint 15 (written on `claude/relaxed-planck-ps3xp9`, not merged), plus one-off services, a landing page, and find-and-apply to a coach.
+4. **Testing + leaderboards** (Sprints 16–17), then the remaining sprints in their existing order.
+
+**Soft launch** (not live yet; existing data is test data): Henry → 3–5 friend coaches after round 1 → coaches they recommend after round 2 → first 50 coaches after round 3. Details and proposed targets: [build and launch plan](https://claude.ai/artifact/PgbQFpCbPD4Gy6DoUqs8PA).
 
 ---
 
@@ -112,7 +116,7 @@ Notes:
 - **AI Assist + Plan Analytics** (parked — refine and return)
 
 ## Decisions
-- ✅ Order: beta → storefront → testing → leaderboards → virtual coaching → multi-sport → key metric
+- ✅ Order (2026-12-30): coach and athlete use → social → storefront → testing → leaderboards → virtual coaching → multi-sport → key metric
 - ✅ Test battery: all four categories + HYROX + CrossFit, after protocol research
 - ✅ Leaderboards opt-in public; under-18s off public boards without guardian consent
 - ✅ Trial 14 days

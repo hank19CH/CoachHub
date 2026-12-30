@@ -191,6 +191,10 @@ function handlePostDeleted(postId: string) {
   posts.value = posts.value.filter(p => p.id !== postId)
 }
 
+function removeAuthor(userId: string) {
+  posts.value = posts.value.filter(p => p.author_id !== userId)
+}
+
 function handleScroll() {
   if (loadingMore.value || !hasMore.value) return
 
@@ -310,6 +314,7 @@ function handleScroll() {
           :key="post.id"
           :post="post"
           @deleted="handlePostDeleted"
+          @blocked="removeAuthor"
         />
       </TransitionGroup>
 

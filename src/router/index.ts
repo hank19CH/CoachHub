@@ -57,6 +57,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/settings/blocked',
+      name: 'blocked-accounts',
+      component: () => import('@/views/BlockedAccountsView.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/follow-requests',
       name: 'follow-requests',
       component: () => import('@/views/FollowRequestsView.vue'),

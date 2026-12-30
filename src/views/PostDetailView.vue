@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { getPostById, getPostComments, addComment, deleteComment, deletePost } from '@/services/social'
 import MediaCarousel from '@/components/feed/MediaCarousel.vue'
 import type { WorkoutCardData } from '@/components/feed/MediaCarousel.vue'
+import SafetyMenu from '@/components/social/SafetyMenu.vue'
 import CommentsList from '@/components/social/CommentsList.vue'
 import CommentInput from '@/components/social/CommentInput.vue'
 import type { CommentWithAuthor } from '@/components/social/CommentsList.vue'
@@ -154,6 +155,14 @@ async function handleDeleteComment(commentId: string) {
   if (success) {
     comments.value = comments.value.filter(c => c.id !== commentId)
     if (post.value) post.value.comments_count = Math.max(0, (post.value.comments_count || 1) - 1)
+  }
+}
+
+function handleBlocked(userId: string) {
+  if (post.value?.author_id === userId) {
+    router.replace('/')
+  } else {
+    comments.value = comments.value.filter(c => c.author_id !== userId)
   }
 }
 
@@ -310,6 +319,13 @@ const hasMedia = computed(() => post.value?.media && post.value.media.length > 0
           {{ postTypeBadge.label }}
         </span>
         <span>{{ timeAgo }}</span>
+        <SafetyMenu
+          target="post"
+          :target-id="post.id"
+          :user-id="post.author_id"
+          :username="post.author.username"
+          @blocked="handleBlocked"
+        />
       </div>
     </header>
 
@@ -376,6 +392,7 @@ const hasMedia = computed(() => post.value?.media && post.value.media.length > 0
         :comments="comments"
         :loading="commentsLoading"
         @delete="handleDeleteComment"
+        @blocked="handleBlocked"
       />
 
       <CommentInput
