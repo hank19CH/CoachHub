@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** What the athlete actually did, beside what was prescribed: every time, weight, RPE and note. */
 import { computed } from 'vue'
-import { describePrescription, describeRows, formatSeconds } from '@/utils/setResults'
+import { describePrescription, describeRows, formatSeconds, scaleLoad } from '@/utils/setResults'
 
-const props = defineProps<{ results: any[] }>()
+const props = defineProps<{ results: any[]; loadModifier?: number | null }>()
 
 const rows = computed(() =>
   [...props.results]
@@ -13,7 +13,7 @@ const rows = computed(() =>
       return {
         id: r.id,
         name: r.exercise?.name ?? 'Exercise',
-        prescribed: r.exercise ? describePrescription(r.exercise) : '',
+        prescribed: r.exercise ? describePrescription(scaleLoad(r.exercise, props.loadModifier)) : '',
         // Sessions logged before per-set results only have the summary
         done: logged.length ? logged : [describePrescription({
           sets: r.sets_completed,

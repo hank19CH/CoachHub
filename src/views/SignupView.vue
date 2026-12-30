@@ -340,9 +340,9 @@ async function handleSubmit() {
         <!-- Terms -->
         <p class="text-xs text-gray-500 text-center">
           By signing up, you agree to our 
-          <a href="#" class="text-summit-700 hover:underline">Terms of Service</a>
+          <router-link to="/terms" target="_blank" class="text-summit-700 underline">Terms of Service</router-link>
           and 
-          <a href="#" class="text-summit-700 hover:underline">Privacy Policy</a>.
+          <router-link to="/privacy" target="_blank" class="text-summit-700 underline">Privacy Policy</router-link>.
         </p>
       </form>
     </template>

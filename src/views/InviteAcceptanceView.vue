@@ -1,170 +1,96 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+/** A coach's invite link: signed out, it leads to sign-up or sign-in; a signed-in athlete accepts it here. */
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { lookupInviteCode, acceptInviteCode } from '@/services/athletes'
+import { acceptInviteCode, lookupInviteCode } from '@/services/athletes'
+import { fetchMyCoaches } from '@/services/account'
 import { fetchCoachProfile } from '@/services/invites'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const code = route.params.code as string
 
+const coach = ref<Awaited<ReturnType<typeof fetchCoachProfile>> | null>(null)
+const connected = ref(false)
 const loading = ref(true)
-const error = ref<string | null>(null)
-const coachProfile = ref<any>(null)
-const inviteCode = ref('')
-const alreadyConnected = ref(false)
+const busy = ref(false)
+const error = ref('')
+
+/** Someone signed in as a coach or follower can't accept: one login has one role */
+const wrongRole = computed(() => authStore.isAuthenticated && !!authStore.profile && !authStore.isAthlete)
 
 onMounted(async () => {
   try {
-    inviteCode.value = route.params.code as string
-
-    if (!inviteCode.value) {
-      throw new Error('No invite code provided')
+    const invite = await lookupInviteCode(code)
+    if (!invite) return
+    coach.value = await fetchCoachProfile(invite.coach_id)
+    if (authStore.isAthlete) {
+      connected.value = (await fetchMyCoaches(authStore.user!.id)).some(c => c.id === invite.coach_id)
     }
-
-    // Look up the code in invite_codes table to get coach_id
-    const invite = await lookupInviteCode(inviteCode.value)
-
-    if (!invite) {
-      throw new Error('Invalid or expired invite code')
-    }
-
-    // Fetch coach profile
-    coachProfile.value = await fetchCoachProfile(invite.coach_id)
-
-    // If user is already logged in as an athlete, accept directly
-    if (authStore.profile?.id && authStore.profile.user_type === 'athlete') {
-      try {
-        await acceptInviteCode(inviteCode.value, authStore.profile.id)
-        alreadyConnected.value = true
-      } catch (acceptErr: any) {
-        if (acceptErr.message === 'SEAT_LIMIT_REACHED') {
-          error.value = 'This coach has reached their athlete limit. Please contact them to free up a spot or upgrade their plan.'
-        } else {
-          // acceptInviteCode handles duplicate check internally
-          alreadyConnected.value = true
-        }
-      }
-    }
-  } catch (err: any) {
-    error.value = err.message || 'This invitation link is invalid or has expired'
+  } catch (e) {
+    console.error('Invite could not be loaded:', e)
   } finally {
     loading.value = false
   }
 })
 
-function handleCreateAccount() {
-  sessionStorage.setItem('pending_invite_code', inviteCode.value)
-
-  router.push({
-    name: 'signup',
-    query: { invite: inviteCode.value },
-  })
+/** Sign-up, sign-in and onboarding pick the code up from here */
+function continueTo(name: 'signup' | 'login' | 'onboarding') {
+  try { sessionStorage.setItem('pending_invite_code', code) } catch { /* sign-up also reads the address */ }
+  router.push(name === 'signup' ? { name, query: { invite: code } } : { name })
 }
 
-function handleLogin() {
-  sessionStorage.setItem('pending_invite_code', inviteCode.value)
-
-  router.push({
-    name: 'login',
-    query: { invite: 'true' },
-  })
+async function accept() {
+  if (!authStore.isAthlete) return continueTo('onboarding')
+  busy.value = true
+  error.value = ''
+  try {
+    await acceptInviteCode(code, authStore.user!.id)
+    router.push('/athlete/hub')
+  } catch (e) {
+    error.value = (e as Error)?.message === 'SEAT_LIMIT_REACHED'
+      ? 'This coach has no free places right now. Ask them to make room, then open this link again.'
+      : 'You could not be connected. Check your connection and try again.'
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-summit-600 to-valencia-600 flex items-center justify-center p-4">
-    <!-- Loading State -->
-    <div v-if="loading" class="text-center">
-      <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto"></div>
-      <p class="text-white mt-4">Loading invitation...</p>
-    </div>
+  <div class="bg-white rounded-2xl shadow-elevated p-6 text-center">
+    <p v-if="loading" class="text-gray-600 py-6">Loading the invite...</p>
 
-    <!-- Error State -->
-    <div v-else-if="error" class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center">
-      <svg class="w-16 h-16 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-      </svg>
-      <h2 class="text-2xl font-bold text-gray-900 mb-2">Invalid Invitation</h2>
-      <p class="text-gray-600 mb-6">{{ error }}</p>
-      <router-link
-        to="/"
-        class="inline-block bg-summit-600 text-white px-6 py-3 rounded-lg hover:bg-summit-700 transition"
-      >
-        Go to Home
-      </router-link>
-    </div>
+    <template v-else-if="!coach">
+      <h2 class="font-display text-2xl font-bold text-gray-900">This invite can't be opened</h2>
+      <p class="mt-2 text-gray-700">It may have expired or been typed wrong. Ask your coach for a new link.</p>
+      <router-link to="/" class="btn-secondary mt-5">Go to the start page</router-link>
+    </template>
 
-    <!-- Success State - Show Coach Info -->
-    <div v-else-if="coachProfile" class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
-      <!-- Coach Avatar -->
-      <div class="text-center mb-6">
-        <img
-          :src="coachProfile.avatar_url || '/default-avatar.svg'"
-          :alt="coachProfile.display_name"
-          class="w-24 h-24 rounded-full mx-auto mb-4 object-cover border-4 border-summit-100"
-        />
-        <h2 class="text-2xl font-bold text-gray-900 mb-1">
-          You're Invited!
-        </h2>
-        <p class="text-gray-600">
-          <span class="font-semibold text-summit-600">{{ coachProfile.display_name }}</span>
-          has invited you to train with them
-        </p>
+    <template v-else>
+      <img :src="coach.avatar_url || '/default-avatar.svg'" alt="" class="w-20 h-20 rounded-full mx-auto object-cover" />
+      <h2 class="mt-3 font-display text-2xl font-bold text-gray-900">{{ coach.display_name }} invited you to train with them</h2>
+      <p v-if="coach.bio" class="mt-2 text-gray-700">{{ coach.bio }}</p>
+
+      <div v-if="connected" class="mt-5 space-y-3">
+        <p class="text-gray-700">You're already connected.</p>
+        <router-link to="/athlete/hub" class="btn-primary w-full">Go to your training</router-link>
       </div>
-
-      <!-- Coach Bio -->
-      <div v-if="coachProfile.bio" class="bg-gray-50 rounded-lg p-4 mb-6">
-        <p class="text-sm text-gray-700 italic">"{{ coachProfile.bio }}"</p>
+      <div v-else-if="wrongRole" class="mt-5 space-y-3">
+        <p class="text-gray-700">You're signed in with an account that isn't an athlete's. Sign out, then open this link again to join as an athlete.</p>
+        <router-link to="/settings" class="btn-secondary w-full">Go to Settings</router-link>
       </div>
-
-      <!-- Already Connected Message -->
-      <div v-if="alreadyConnected" class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-        <p class="text-sm text-blue-800">
-          You're already connected with this coach!
-        </p>
+      <div v-else class="mt-5 space-y-3">
+        <p class="text-sm text-gray-600">They will see your training, results, check-ins and goals. You can leave at any time.</p>
+        <p v-if="error" role="alert" class="error-text">{{ error }}</p>
+        <button v-if="authStore.isAuthenticated" class="btn-primary w-full" :disabled="busy" @click="accept">{{ busy ? 'Connecting...' : 'Accept' }}</button>
+        <template v-else>
+          <button class="btn-primary w-full" @click="continueTo('signup')">Create an account</button>
+          <button class="btn-secondary w-full" @click="continueTo('login')">I have an account</button>
+        </template>
       </div>
-
-      <!-- Action Buttons -->
-      <div v-if="!alreadyConnected" class="space-y-3">
-        <button
-          @click="handleCreateAccount"
-          class="w-full bg-summit-600 text-white px-6 py-3 rounded-lg hover:bg-summit-700 transition font-medium flex items-center justify-center gap-2"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-          </svg>
-          Create Account & Accept
-        </button>
-
-        <button
-          @click="handleLogin"
-          class="w-full bg-white text-summit-600 px-6 py-3 rounded-lg hover:bg-gray-50 transition font-medium border-2 border-summit-600 flex items-center justify-center gap-2"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
-          </svg>
-          I Have an Account
-        </button>
-      </div>
-
-      <!-- Already Connected - Go to Dashboard -->
-      <div v-else>
-        <router-link
-          to="/athlete/hub"
-          class="block w-full bg-summit-600 text-white px-6 py-3 rounded-lg hover:bg-summit-700 transition font-medium text-center"
-        >
-          Go to Dashboard
-        </router-link>
-      </div>
-
-      <!-- Decline Link -->
-      <div v-if="!alreadyConnected" class="text-center mt-6">
-        <router-link to="/" class="text-sm text-gray-500 hover:text-gray-700">
-          No thanks, take me home
-        </router-link>
-      </div>
-    </div>
+    </template>
   </div>
 </template>

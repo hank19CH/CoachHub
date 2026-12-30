@@ -44,29 +44,20 @@ onMounted(async () => {
   loading.value = true
 
   try {
-    // Get plan athletes first
-    const planAthletes = plansStore.activePlan?.plan_athletes || []
-
-    if (planAthletes.length > 0) {
-      athletes.value = planAthletes.map((pa: any) => ({
-        id: pa.athlete_id,
-        display_name: pa.athlete?.display_name || 'Unknown',
-        avatar_url: pa.athlete?.avatar_url || null,
-        selected: true,
-        loadModifier: 1.0,
-      }))
-    } else {
-      // Fallback: load all coach athletes
-      const coachAthletes = await plansService.getCoachAthletes(authStore.user.id)
-      athletes.value = coachAthletes.map(a => ({
-        ...a,
-        selected: false,
-        loadModifier: 1.0,
-      }))
-    }
+    // Everyone on the roster, with the plan's athletes and last week's athletes and loads ready to go
+    const planId = plansStore.activePlan?.id
+    const onPlan = new Set((plansStore.activePlan?.plan_athletes ?? []).map((pa: any) => pa.athlete_id))
+    const [coachAthletes, before] = await Promise.all([
+      plansService.getCoachAthletes(authStore.user.id),
+      planId ? planPublishService.lastLoads(planId) : new Map<string, number>(),
+    ])
+    athletes.value = coachAthletes
+      .map(a => ({ ...a, selected: onPlan.has(a.id) || before.has(a.id), loadModifier: before.get(a.id) ?? 1.0 }))
+      .sort((a, b) => Number(b.selected) - Number(a.selected) || a.display_name.localeCompare(b.display_name))
 
     groups.value = await plansService.getCoachGroups(authStore.user.id)
   } catch (e) {
+    publishError.value = 'Could not load your athletes. Close this and try again.'
     console.error('Error loading athletes/groups:', e)
   } finally {
     loading.value = false
@@ -159,7 +150,11 @@ async function handlePublish() {
             </div>
 
             <!-- Individual Athletes mode -->
-            <div v-if="publishMode === 'athletes'">
+            <div v-if="publishMode === 'athletes' && !athletes.length" class="text-center py-6 space-y-3">
+              <p class="text-sm text-gray-700">You have no athletes yet. Invite one, then come back and publish this week to them.</p>
+              <router-link to="/coach/athletes" class="btn-secondary btn-sm">Invite an athlete</router-link>
+            </div>
+            <div v-else-if="publishMode === 'athletes'">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
                   {{ selectedAthletes.length }}/{{ athletes.length }} selected
@@ -212,7 +207,7 @@ async function handlePublish() {
               </div>
 
               <div class="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700">
-                <strong>Load Modifier:</strong> Scale workout loads per athlete. 1.0 = 100%, 0.85 = 85% load.
+                <strong>Load Modifier:</strong> Changes the weights and percentages this athlete sees. 1.0 is as written, 0.85 is 85% of it.
               </div>
             </div>
 

@@ -44,12 +44,47 @@ export async function fetchCoachAthletes(coachId: string): Promise<AthleteWithPr
     throw error
   }
 
+  // The streak row already holds the day of each athlete's last finished session
+  const { data: streaks, error: streakError } = await supabase
+    .from('user_streaks')
+    .select('user_id, last_workout_date')
+    .in('user_id', data.map((r: any) => r.athlete_id))
+  if (streakError) console.error('Error fetching last workout dates:', streakError)
+  const lastDates = new Map((streaks ?? []).map((s: any) => [s.user_id, s.last_workout_date]))
+
   const athletesWithProfile = data.map((relation: any) => ({
     ...relation,
-    last_workout_date: null,
+    last_workout_date: lastDates.get(relation.athlete_id) ?? null,
   }))
 
   return athletesWithProfile as AthleteWithProfile[]
+}
+
+export interface AthleteOverview {
+  profile: Pick<Profile, 'id' | 'username' | 'display_name' | 'avatar_url'> | null
+  sport: string | null
+  events: string[]
+  goals: string[]
+  bests: { id: string; exercise_name: string; pb_type: 'weight' | 'reps' | 'time' | 'distance'; value: number; achieved_at: string }[]
+}
+
+/** What the coach should know before writing training: sport, events, goals and best results. */
+export async function fetchAthleteOverview(athleteId: string): Promise<AthleteOverview> {
+  const [profile, details, bests] = await Promise.all([
+    supabase.from('profiles').select('id, username, display_name, avatar_url').eq('id', athleteId).maybeSingle(),
+    supabase.from('athlete_profiles').select('events, goals, sport:sports(name)').eq('id', athleteId).maybeSingle(),
+    supabase.from('personal_bests').select('id, exercise_name, pb_type, value, achieved_at')
+      .eq('athlete_id', athleteId).order('achieved_at', { ascending: false }).limit(20),
+  ]) as any[]
+  const failed = profile.error ?? details.error ?? bests.error
+  if (failed) throw failed
+  return {
+    profile: profile.data,
+    sport: details.data?.sport?.name ?? null,
+    events: details.data?.events ?? [],
+    goals: details.data?.goals ?? [],
+    bests: bests.data ?? [],
+  }
 }
 
 // ============================================
@@ -144,15 +179,12 @@ export async function acceptInviteCode(code: string, athleteId: string): Promise
   // 2. Check if relationship already exists
   const { data: existing } = await supabase
     .from('coach_athletes')
-    .select('id')
+    .select('id, status')
     .eq('coach_id', invite.coach_id)
     .eq('athlete_id', athleteId)
     .maybeSingle()
 
-  if (existing) {
-    // Already connected, nothing to do
-    return
-  }
+  if (existing?.status === 'active') return
 
   // 2.5. Check seat limit
   const { canAddAthlete } = await import('@/services/billing')
@@ -161,7 +193,19 @@ export async function acceptInviteCode(code: string, athleteId: string): Promise
     throw new Error('SEAT_LIMIT_REACHED')
   }
 
-  // 3. Create the relationship
+  // 3. Coming back to a coach they left: reopen the old link
+  if (existing) {
+    const { data: reopened, error: reopenError } = await supabase
+      .from('coach_athletes')
+      .update({ status: 'active', invited_via: 'link', invite_code: code, started_at: new Date().toISOString(), ended_at: null })
+      .eq('id', existing.id)
+      .select('id')
+    if (reopenError) throw reopenError
+    if (!reopened?.length) throw new Error('Could not reconnect you to this coach')
+    return
+  }
+
+  // 4. Create the relationship
   const { error } = await supabase
     .from('coach_athletes')
     .insert({

@@ -4,6 +4,9 @@ import { useAuthStore } from '@/stores/auth'
 
 withDefaults(defineProps<{ label?: string }>(), { label: 'Continue with Google' })
 
+// Google sign-in is off in the live project. Turn it on in Supabase, then set this to show the button.
+const enabled = import.meta.env.VITE_GOOGLE_SIGN_IN === 'true'
+
 const authStore = useAuthStore()
 const busy = ref(false)
 const error = ref('')
@@ -21,7 +24,7 @@ async function go() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div v-if="enabled" class="flex flex-col gap-4">
     <button
       type="button"
       :disabled="busy"

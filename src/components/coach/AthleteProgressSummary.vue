@@ -37,7 +37,8 @@ onMounted(async () => {
         )
       `)
       .eq('coach_id', authStore.user.id)
-      .gte('assigned_date', startDate)) as { data: any[] | null; error: any }
+      .gte('assigned_date', startDate)
+      .lte('assigned_date', format(new Date(), 'yyyy-MM-dd'))) as { data: any[] | null; error: any }
 
     if (assignError) throw assignError
 

@@ -18,6 +18,9 @@ export interface WorkoutDraft {
   startedAt: string
   index: number
   exercises: Record<string, ExerciseDraft>
+  /** Whole-session effort 1-10 and the note for the coach, asked when finishing */
+  effort?: number | null
+  note?: string
 }
 
 const key = (athleteId: string, assignmentId: string) => `coachhub:workout:${athleteId}:${assignmentId}`

@@ -49,7 +49,7 @@ const showSidebar = computed(() => authStore.isCoach)
 
     <!-- Main column -->
     <div
-      class="flex-1 flex flex-col min-h-screen"
+      class="flex-1 min-w-0 flex flex-col min-h-screen"
       :class="{ 'md:ml-16 lg:ml-56': showSidebar }"
     >
       <!-- Top Header -->

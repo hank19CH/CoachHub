@@ -50,8 +50,10 @@ const cardStyle = computed(() => {
   if (!r) return {}
   const w = Math.min(320, window.innerWidth - 32)
   const left = Math.min(Math.max(16, r.left + r.width / 2 - w / 2), window.innerWidth - w - 16)
-  const below = window.innerHeight - r.bottom > 220 || r.top < 220
-  return below
+  const spaceBelow = window.innerHeight - r.bottom
+  // Target fills the screen: keep the card (and its buttons) in view, over the target
+  if (spaceBelow < 220 && r.top < 220) return { width: `${w}px`, left: `${left}px`, bottom: '16px' }
+  return spaceBelow >= 220
     ? { width: `${w}px`, left: `${left}px`, top: `${r.bottom + PAD + 12}px` }
     : { width: `${w}px`, left: `${left}px`, bottom: `${window.innerHeight - r.top + PAD + 12}px` }
 })

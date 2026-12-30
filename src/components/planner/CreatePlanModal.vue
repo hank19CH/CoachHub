@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { isoDate } from '@/utils/dates'
+import { addDays, mondayOf, nextMonday } from '@/utils/dates'
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { plansService } from '@/services/plans'
+import { reportError } from '@/utils/errorReporting'
 import type { Database } from '@/types/database'
 
 type PlanInsert = Database['public']['Tables']['plans']['Insert']
@@ -54,12 +55,14 @@ onMounted(async () => {
   groups.value = groupsData
 
   // Default dates
-  const today = new Date()
-  form.value.start_date = isoDate(today)
-  const end = new Date(today)
-  end.setDate(end.getDate() + 84) // 12 weeks default
-  form.value.end_date = isoDate(end)
+  form.value.start_date = nextMonday(new Date())
+  form.value.end_date = addDays(form.value.start_date, 12 * 7 - 1) // 12 weeks default
 })
+
+// Plan weeks run Monday to Sunday, so a mid-week date means the week it falls in.
+function snapStart() {
+  if (form.value.start_date) form.value.start_date = mondayOf(form.value.start_date)
+}
 
 function toggleAthlete(id: string) {
   const idx = selectedAthleteIds.value.indexOf(id)
@@ -101,7 +104,7 @@ async function handleSubmit() {
 
     emit('created', plan)
   } catch (e) {
-    console.error('Error creating plan:', e)
+    reportError(e, 'create plan')
   } finally {
     saving.value = false
   }
@@ -145,12 +148,13 @@ async function handleSubmit() {
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="label">Start Date *</label>
-              <input v-model="form.start_date" type="date" class="input" required />
+              <input v-model="form.start_date" type="date" class="input" required @change="snapStart" />
             </div>
             <div>
               <label class="label">End Date *</label>
-              <input v-model="form.end_date" type="date" class="input" required />
+              <input v-model="form.end_date" type="date" :min="form.start_date" class="input" required />
             </div>
+            <p class="col-span-2 helper-text !mt-0">Weeks run Monday to Sunday, so plans start on a Monday.</p>
           </div>
 
           <!-- Periodization Model -->

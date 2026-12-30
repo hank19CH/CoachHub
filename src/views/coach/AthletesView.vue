@@ -256,6 +256,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { isoDate, parseIsoDate } from '@/utils/dates'
 import { useAuthStore } from '@/stores/auth'
 import {
   getSeatInfo,
@@ -329,10 +330,8 @@ const filteredAthletes = computed(() => {
 
 const formatDate = (date: string | null) => {
   if (!date) return 'Never'
-  const d = new Date(date)
-  const now = new Date()
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24))
-  
+  const d = parseIsoDate(date)
+  const diffDays = Math.round((parseIsoDate(isoDate(new Date())).getTime() - d.getTime()) / (1000 * 60 * 60 * 24))
   if (diffDays === 0) return 'Today'
   if (diffDays === 1) return 'Yesterday'
   if (diffDays < 7) return `${diffDays} days ago`

@@ -2,6 +2,8 @@
 import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { getAthleteCompletions } from '@/services/coaching'
+import { fetchCoachAthletes } from '@/services/athletes'
+import ReadinessToday from '@/components/coach/ReadinessToday.vue'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import ComplianceMetrics from '@/components/coach/ComplianceMetrics.vue'
 import AthleteProgressSummary from '@/components/coach/AthleteProgressSummary.vue'
@@ -16,7 +18,8 @@ const dateRange = ref<number | null>(7)
 const athletesList = ref<any[]>([])
 
 onMounted(async () => {
-  await fetchCompletions()
+  const [links] = await Promise.all([fetchCoachAthletes(authStore.user!.id).catch(() => []), fetchCompletions()])
+  athletesList.value = links.map(l => l.athlete).filter(Boolean)
 })
 
 async function fetchCompletions() {
@@ -38,15 +41,6 @@ async function fetchCompletions() {
 
     const data = await getAthleteCompletions(authStore.user!.id, filters)
     completions.value = data
-
-    // Extract unique athletes for filter dropdown
-    const uniqueAthletes = new Map()
-    data.forEach((c: any) => {
-      if (c.athlete && !uniqueAthletes.has(c.athlete.id)) {
-        uniqueAthletes.set(c.athlete.id, c.athlete)
-      }
-    })
-    athletesList.value = Array.from(uniqueAthletes.values())
   } catch (err: any) {
     console.error('Error fetching completions:', err)
     error.value = err.message
@@ -82,6 +76,8 @@ const summaryStats = computed(() => {
       :stats="summaryStats"
       class="mt-6"
     />
+
+    <ReadinessToday class="mt-6" />
 
     <!-- Athlete Progress Summary -->
     <AthleteProgressSummary class="mt-6" />

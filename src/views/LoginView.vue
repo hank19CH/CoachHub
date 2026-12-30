@@ -37,7 +37,7 @@ async function handleSubmit() {
       } catch (err) {
         console.error('Error accepting invitation after login:', err)
         sessionStorage.removeItem('pending_invite_code')
-        router.push('/')
+        router.push(`/invite/${storedCode}`) // says why, and lets them try again
       }
     } else {
       // Normal login flow
@@ -114,9 +114,9 @@ async function handleSubmit() {
 
       <!-- Forgot password link -->
       <div class="text-right">
-        <a href="#" class="text-sm text-summit-700 hover:text-summit-800 font-medium">
+        <router-link to="/forgot-password" class="text-sm text-summit-700 hover:text-summit-800 font-medium">
           Forgot password?
-        </a>
+        </router-link>
       </div>
 
       <!-- Submit button -->

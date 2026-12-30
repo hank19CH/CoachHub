@@ -22,6 +22,8 @@ test('session dates match the Planner: start + weekOffset*7 + day (0 = Monday)',
   assert.equal(sessionDate('2026-11-02', 0, 2), '2026-11-04') // Wed W1
   assert.equal(sessionDate('2026-11-02', 2, 6), '2026-11-22') // Sun W3
   assert.equal(sessionDate('2026-12-28', 1, 3), '2027-01-07') // crosses year
+  assert.equal(sessionDate('2026-11-04', 0, 0), '2026-11-02') // plan started on a Wednesday: Monday stays Monday
+  assert.equal(sessionDate('2026-11-08', 1, 0), '2026-11-09') // plan started on a Sunday
   assert.equal(sessionDate('2026-11-02', 0, 9), '2026-11-08') // clamps bad day to Sunday
 })
 

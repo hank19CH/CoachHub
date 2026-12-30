@@ -68,7 +68,7 @@ function formatExerciseDetails(exercise: Exercise): string {
           <p class="text-sm font-medium text-gray-900">
             {{ assignment.coach?.display_name || 'Coach' }}
           </p>
-          <p class="text-xs text-gray-500">@{{ assignment.coach?.username || 'unknown' }}</p>
+          <p v-if="assignment.coach" class="text-xs text-gray-500">@{{ assignment.coach.username }}</p>
         </div>
       </div>
       <span
@@ -154,6 +154,13 @@ function formatExerciseDetails(exercise: Exercise): string {
       >
         Start Workout
       </button>
+      <router-link
+        v-else-if="assignment.status === 'completed'"
+        :to="`/athlete/results/${assignment.id}`"
+        class="btn-primary flex-1 text-center"
+      >
+        See results
+      </router-link>
     </div>
     <MoveSession v-if="assignment.status === 'pending'" class="mt-3" :assignment="assignment" @moved="emit('moved')" />
   </div>

@@ -4,8 +4,12 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { getAthleteWorkoutHistory, calculateCompliance } from '@/services/coaching'
-import { formatDistanceToNow } from 'date-fns'
-import { formatSeconds } from '@/utils/setResults'
+import { fetchAthleteOverview, type AthleteOverview } from '@/services/athletes'
+import { readinessService } from '@/services/readiness'
+import { formatPbValue } from '@/utils/setResults'
+import { describeReadiness } from '@/utils/readiness'
+import { parseIsoDate } from '@/utils/dates'
+import { reportError } from '@/utils/errorReporting'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import PerformanceTrendsChart from '@/components/coach/PerformanceTrendsChart.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -17,15 +21,29 @@ const authStore = useAuthStore()
 const athleteId = computed(() => route.params.id as string)
 const workoutHistory = ref<any[]>([])
 const compliance = ref<any>(null)
+const overview = ref<AthleteOverview | null>(null)
+const checkIns = ref<Awaited<ReturnType<typeof readinessService.getReadinessHistory>>>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
 onMounted(async () => {
   await Promise.all([
     fetchWorkoutHistory(),
+    fetchOverview(),
     fetchCompliance()
   ])
 })
+
+async function fetchOverview() {
+  try {
+    ;[overview.value, checkIns.value] = await Promise.all([
+      fetchAthleteOverview(athleteId.value),
+      readinessService.getReadinessHistory(athleteId.value, 7),
+    ])
+  } catch (err) {
+    reportError(err, 'AthleteDetailView')
+  }
+}
 
 async function fetchWorkoutHistory() {
   try {
@@ -62,27 +80,9 @@ async function fetchCompliance() {
   }
 }
 
-const athlete = computed(() => {
-  return workoutHistory.value[0]?.athlete || null
-})
-
-const recentPBs = computed(() => {
-  const pbs: any[] = []
-  workoutHistory.value.forEach(completion => {
-    completion.exercise_results?.forEach((result: any) => {
-      if (result.is_pb) {
-        pbs.push({
-          exercise: result.exercise?.name || 'Exercise',
-          value: result.weight_used_kg
-            ? `${result.weight_used_kg} kg`
-            : `${result.exercise?.distance_meters ?? ''}m in ${formatSeconds(result.duration_seconds)}`,
-          date: completion.completed_at
-        })
-      }
-    })
-  })
-  return pbs.slice(0, 5)
-})
+const athlete = computed(() => overview.value?.profile ?? null)
+const about = computed(() => [overview.value?.sport, ...(overview.value?.events ?? [])].filter(Boolean).join(' · '))
+const shortDate = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
 <template>
@@ -120,9 +120,29 @@ const recentPBs = computed(() => {
           </h1>
           <p v-if="athlete?.username" class="text-gray-600">@{{ athlete.username }}</p>
           <p class="text-sm text-gray-500 mt-1">
-            {{ workoutHistory.length }} workouts completed
+            {{ workoutHistory.length }} {{ workoutHistory.length === 1 ? 'workout' : 'workouts' }} completed
           </p>
         </div>
+      </div>
+
+      <!-- What the athlete told us at sign-up -->
+      <dl v-if="about || overview?.goals.length" class="mt-6 card p-4 space-y-2 text-sm">
+        <div v-if="about"><dt class="font-semibold text-gray-900">Sport</dt><dd class="text-gray-700">{{ about }}</dd></div>
+        <div v-if="overview?.goals.length"><dt class="font-semibold text-gray-900">Goals</dt><dd class="text-gray-700">{{ overview.goals.join(', ') }}</dd></div>
+      </dl>
+
+      <!-- Check-ins, newest first -->
+      <div v-if="checkIns.length" class="mt-8">
+        <h2 class="text-lg font-semibold text-gray-900 mb-3">Check-ins this week</h2>
+        <ul class="card divide-y divide-gray-100 text-sm">
+          <li v-for="log in checkIns" :key="log.id" class="p-3 flex items-center justify-between gap-3">
+            <span class="min-w-0">
+              <span class="block font-medium text-gray-900">{{ parseIsoDate(log.log_date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) }}</span>
+              <span class="block text-gray-600">{{ describeReadiness(log) }}</span>
+            </span>
+            <span class="font-semibold tabular-nums flex-shrink-0" :class="(log.subjective_score ?? 10) <= 4 ? 'text-red-700' : 'text-gray-900'">{{ log.subjective_score ?? '?' }} of 10</span>
+          </li>
+        </ul>
       </div>
 
       <!-- Compliance Metrics -->
@@ -155,26 +175,18 @@ const recentPBs = computed(() => {
         <PerformanceTrendsChart :athlete-id="athleteId" />
       </div>
 
-      <!-- Recent Personal Bests -->
-      <div v-if="recentPBs.length" class="mt-8">
-        <h2 class="text-lg font-semibold text-gray-900 mb-3">🏆 Recent Personal Bests</h2>
-        <div class="space-y-2">
-          <div
-            v-for="(pb, index) in recentPBs"
-            :key="index"
-            class="card p-3 flex items-center justify-between"
-          >
-            <div>
-              <span class="font-medium text-gray-900">{{ pb.exercise }}</span>
-              <span class="text-xs text-gray-500 ml-2">
-                {{ formatDistanceToNow(new Date(pb.date), { addSuffix: true }) }}
-              </span>
-            </div>
-            <span class="font-semibold text-peak-600">
-              {{ pb.value }}
+      <!-- Personal bests: logged here or entered by the athlete at sign-up -->
+      <div v-if="overview?.bests.length" class="mt-8">
+        <h2 class="text-lg font-semibold text-gray-900 mb-3">Personal bests</h2>
+        <ul class="card divide-y divide-gray-100">
+          <li v-for="pb in overview.bests" :key="pb.id" class="p-3 flex items-center justify-between gap-3">
+            <span class="min-w-0">
+              <span class="block font-medium text-gray-900 break-words">{{ pb.exercise_name }}</span>
+              <span class="block text-xs text-gray-600">{{ shortDate(pb.achieved_at) }}</span>
             </span>
-          </div>
-        </div>
+            <span class="font-semibold text-gray-900 flex-shrink-0">{{ formatPbValue(pb.pb_type, pb.value) }}</span>
+          </li>
+        </ul>
       </div>
 
       <!-- Workout History -->

@@ -8,6 +8,8 @@ import type { SessionExercise } from '@/types/import'
 import { trackEvent } from '@/utils/analytics'
 import { exerciseLibraryService } from '@/services/exerciseLibrary'
 import { planSessionsService } from '@/services/planSessions'
+import { normalizeVideoUrl } from '@/utils/video'
+import { supersetGroup, supersetLetter } from '../../../supabase/functions/_shared/planDelivery'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import Toast from '@/components/ui/Toast.vue'
 import ExerciseLibrary from '@/components/planner/ExerciseLibrary.vue'
@@ -235,7 +237,7 @@ async function loadSessionData() {
       workout_id: '',
       name: se.name,
       raw_name: se.raw_name ?? undefined,  // coach shorthand alias
-      description: null,
+      description: se.description ?? null,
       order_index: se.order ?? i,
       sets: se.sets ?? null,
       reps: se.reps ?? null,
@@ -247,7 +249,8 @@ async function loadSessionData() {
       rest_seconds: se.rest_seconds ?? null,
       target_time_seconds: se.target_time_seconds ?? null,
       notes: se.notes ?? null,
-      video_url: null,
+      video_url: se.video_url ?? null,
+      intensity_prescription: se.intensity_prescription ?? null,
       is_section_header: se.is_section_header || false,
       tempo: se.tempo ?? null,
       superset_group: se.superset_group ?? null,
@@ -272,7 +275,7 @@ function parseSessionWeight(w: string): number | null {
 
 /** Prescription fields compared when deciding whether a generated cell was hand-edited. */
 const PIN_FIELDS = ['name', 'sets', 'reps', 'distance_meters', 'duration_seconds', 'rest_seconds',
-  'intensity_percent', 'weight', 'rpe', 'tempo', 'notes'] as const
+  'intensity_percent', 'weight', 'rpe', 'tempo', 'notes', 'description', 'video_url', 'intensity_prescription', 'target_time_seconds'] as const
 
 function samePrescription(a: Record<string, any>, b: Record<string, any>): boolean {
   const norm = (v: unknown) => {
@@ -320,6 +323,9 @@ function toSessionRow(ex: Exercise, i: number, src?: Record<string, any>): Sessi
     tempo: (ex as any).tempo ?? undefined,
     category: (ex as any).category ?? src?.category ?? undefined,
     notes: ex.notes ?? undefined,
+    description: ex.description ?? undefined,
+    video_url: ex.video_url ?? undefined,
+    intensity_prescription: (ex as any).intensity_prescription ?? undefined,
     superset_group: (ex as any).superset_group ?? undefined,
     is_section_header: (ex as any).is_section_header || undefined,
   }
@@ -458,7 +464,7 @@ async function loadWorkout() {
     // Load session-level metadata from workout
     if (data) {
       sessionType.value = (data as any).session_type || ''
-      sessionFocus.value = (data as any).session_focus || ''
+      sessionFocus.value = (data as any).session_focus?.[0] ?? '' // a list in the database, one choice here
       targetRpe.value = (data as any).target_rpe || null
     }
   } catch (e) {
@@ -466,6 +472,30 @@ async function loadWorkout() {
     router.push('/coach/workouts')
   } finally {
     loading.value = false
+  }
+}
+
+const title = computed({
+  get: () => (isSessionMode.value ? sessionName.value : workout.value?.name) ?? '',
+  set: v => {
+    if (isSessionMode.value) sessionName.value = v
+    else if (workout.value) workout.value.name = v
+  },
+})
+
+async function saveTitle() {
+  title.value = title.value.trim() || (isSessionMode.value ? 'Session' : 'New Workout')
+  try {
+    if (isSessionMode.value) {
+      await saveSessionData()
+    } else {
+      const { error } = await (supabase.from('workouts') as any).update({ name: title.value }).eq('id', workoutId.value)
+      if (error) throw error
+    }
+    showToast('Name saved')
+  } catch (e) {
+    console.error('Error saving name:', e)
+    showToast('The name was not saved. Try again.', 'error')
   }
 }
 
@@ -477,7 +507,7 @@ async function saveSessionMeta() {
       .from('workouts') as any)
       .update({
         session_type: sessionType.value || null,
-        session_focus: sessionFocus.value || null,
+        session_focus: sessionFocus.value ? [sessionFocus.value] : [],
         target_rpe: targetRpe.value || null,
       })
       .eq('id', workoutId.value)) as { error: any }
@@ -547,7 +577,7 @@ function editExercise(exercise: Exercise) {
     video_url: exercise.video_url || '',
     intensity_prescription: (exercise as any).intensity_prescription || '',
     tempo: (exercise as any).tempo || '',
-    superset_group: (exercise as any).superset_group || '',
+    superset_group: supersetLetter((exercise as any).superset_group),
   }
   editingExerciseId.value = exercise.id
   showExerciseModal.value = true
@@ -610,6 +640,16 @@ async function saveExercise() {
     }
   }
 
+  if (exerciseForm.value.video_url?.trim() && !normalizeVideoUrl(exerciseForm.value.video_url)) {
+    errorMessage.value = "That video link can't be read. Paste the full address, starting with https://."
+    return
+  }
+
+  if (exerciseForm.value.superset_group && !supersetGroup(exerciseForm.value.superset_group)) {
+    errorMessage.value = 'Use one letter for a superset, such as A.'
+    return
+  }
+
   try {
     saving.value = true
     errorMessage.value = ''
@@ -632,14 +672,14 @@ async function saveExercise() {
         target_time_seconds: exerciseForm.value.target_time_seconds,
         rest_seconds: exerciseForm.value.rest_seconds,
         notes: exerciseForm.value.notes || null,
-        video_url: exerciseForm.value.video_url || null,
+        video_url: normalizeVideoUrl(exerciseForm.value.video_url),
         created_at: '',
         updated_at: '',
       } as Exercise
       // Attach extra fields
       ;(newExercise as any).intensity_prescription = exerciseForm.value.intensity_prescription || null
       ;(newExercise as any).tempo = exerciseForm.value.tempo || null
-      ;(newExercise as any).superset_group = exerciseForm.value.superset_group || null
+      ;(newExercise as any).superset_group = supersetLetter(exerciseForm.value.superset_group) || null
 
       if (editingExerciseId.value) {
         const idx = exercises.value.findIndex(e => e.id === editingExerciseId.value)
@@ -674,10 +714,10 @@ async function saveExercise() {
             target_time_seconds: numOrNull(exerciseForm.value.target_time_seconds),
             rest_seconds: numOrNull(exerciseForm.value.rest_seconds),
             notes: exerciseForm.value.notes || null,
-            video_url: exerciseForm.value.video_url || null,
+            video_url: normalizeVideoUrl(exerciseForm.value.video_url),
             intensity_prescription: exerciseForm.value.intensity_prescription || null,
             tempo: exerciseForm.value.tempo || null,
-            superset_group: exerciseForm.value.superset_group || null,
+            superset_group: supersetGroup(exerciseForm.value.superset_group),
           })
           .eq('id', editingExerciseId.value)) as { error: any }
 
@@ -701,10 +741,10 @@ async function saveExercise() {
             target_time_seconds: numOrNull(exerciseForm.value.target_time_seconds),
             rest_seconds: numOrNull(exerciseForm.value.rest_seconds),
             notes: exerciseForm.value.notes || null,
-            video_url: exerciseForm.value.video_url || null,
+            video_url: normalizeVideoUrl(exerciseForm.value.video_url),
             intensity_prescription: exerciseForm.value.intensity_prescription || null,
             tempo: exerciseForm.value.tempo || null,
-            superset_group: exerciseForm.value.superset_group || null,
+            superset_group: supersetGroup(exerciseForm.value.superset_group),
           })) as { error: any }
 
         if (error) throw error
@@ -783,7 +823,7 @@ function formatExerciseDetails(exercise: Exercise): string {
 function getSupersetsMap(): Map<string, Exercise[]> {
   const map = new Map<string, Exercise[]>()
   for (const ex of exercises.value) {
-    const group = (ex as any).superset_group
+    const group = supersetLetter((ex as any).superset_group)
     if (group) {
       if (!map.has(group)) map.set(group, [])
       map.get(group)!.push(ex)
@@ -793,7 +833,7 @@ function getSupersetsMap(): Map<string, Exercise[]> {
 }
 
 function getSupersetLabel(exercise: Exercise): string | null {
-  const group = (exercise as any).superset_group
+  const group = supersetLetter((exercise as any).superset_group)
   if (!group) return null
   const map = getSupersetsMap()
   const members = map.get(group)
@@ -886,12 +926,14 @@ const exerciseCount = computed(() =>
           </svg>
         </button>
         <div class="flex-1 min-w-0">
-          <h1 v-if="isSessionMode" class="font-display text-lg font-bold text-gray-900 truncate">
-            {{ sessionName || 'Session' }}
-          </h1>
-          <h1 v-else class="font-display text-lg font-bold text-gray-900 truncate">
-            {{ workout?.name || 'Workout' }}
-          </h1>
+          <input
+            v-model="title"
+            type="text"
+            maxlength="120"
+            aria-label="Name"
+            class="w-full -ml-2 px-2 py-0.5 rounded-lg border border-transparent hover:border-gray-300 focus:border-summit-500 focus:outline-none font-display text-lg font-bold text-gray-900 truncate"
+            @change="saveTitle"
+          />
           <p class="text-sm text-gray-500">{{ exerciseCount }} exercise{{ exerciseCount !== 1 ? 's' : '' }}</p>
         </div>
         <!-- Preview button -->
@@ -1227,7 +1269,6 @@ const exerciseCount = computed(() =>
 
         <!-- Form -->
         <div class="p-4 space-y-4">
-          <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{{ errorMessage }}</div>
 
           <div>
             <label class="label">Exercise Name *</label>
@@ -1297,7 +1338,7 @@ const exerciseCount = computed(() =>
                 </div>
                 <div>
                   <label class="label">Superset Group</label>
-                  <input v-model="exerciseForm.superset_group" type="text" placeholder="A1" class="input" />
+                  <input v-model="exerciseForm.superset_group" type="text" placeholder="A" class="input" />
                 </div>
               </div>
               <div>
@@ -1307,7 +1348,8 @@ const exerciseCount = computed(() =>
             </div>
           </details>
 
-          <!-- Save button -->
+          <!-- Save button, with any problem beside it -->
+          <p v-if="errorMessage" role="alert" class="p-3 bg-red-50 rounded-xl text-red-700 text-sm">{{ errorMessage }}</p>
           <div class="flex gap-3 pt-2">
             <button
               @click="saveExercise"
@@ -1404,11 +1446,6 @@ const exerciseCount = computed(() =>
 
         <!-- Content - scrollable -->
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
-          <!-- Error message -->
-          <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-            {{ errorMessage }}
-          </div>
-
           <!-- Exercise name -->
           <div>
             <label class="label">Exercise Name *</label>
@@ -1581,10 +1618,11 @@ const exerciseCount = computed(() =>
                 <input
                   v-model="exerciseForm.superset_group"
                   type="text"
-                  placeholder="e.g., A, B, or a custom name"
+                  placeholder="A"
+                  maxlength="3"
                   class="input"
                 />
-                <p class="helper-text">Exercises with the same group letter are performed as a superset</p>
+                <p class="helper-text">Give exercises done back to back the same letter</p>
               </div>
             </div>
           </div>
@@ -1602,13 +1640,14 @@ const exerciseCount = computed(() =>
 
           <!-- Video URL -->
           <div>
-            <label class="label">Demo Video URL</label>
+            <label class="label">Demo Video Link</label>
             <input
               v-model="exerciseForm.video_url"
               type="url"
               placeholder="https://youtube.com/watch?v=..."
               class="input"
             />
+            <p class="helper-text">Athletes can watch it from the exercise. YouTube, Vimeo and video files play in the app; other links open in a new tab.</p>
           </div>
 
           <!-- Info -->
@@ -1620,6 +1659,7 @@ const exerciseCount = computed(() =>
 
         <!-- Footer -->
         <div class="p-4 border-t border-feed-border flex-shrink-0 space-y-2">
+          <p v-if="errorMessage" role="alert" class="p-3 bg-red-50 rounded-xl text-red-700 text-sm">{{ errorMessage }}</p>
           <button
             @click="saveExercise"
             :disabled="!exerciseForm.name || saving"

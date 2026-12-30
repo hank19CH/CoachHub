@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { Database, Json } from '@/types/database'
 import type { SessionExercise } from '@/types/import'
+import { exerciseRowsFromSession } from '../../supabase/functions/_shared/planDelivery'
 
 type PlanSession = Database['public']['Tables']['plan_sessions']['Row']
 type PlanSessionInsert = Database['public']['Tables']['plan_sessions']['Insert']
@@ -168,33 +169,16 @@ export const planSessionsService = {
 
     // 3. Copy session_data exercises into the exercises table
     if (exercises.length > 0) {
-      const exerciseRows = exercises.map((ex, i) => ({
-        workout_id: workout.id,
-        name: ex.name,
-        order_index: ex.order ?? i,
-        sets: ex.sets ?? null,
-        reps: ex.reps ?? null,
-        distance_meters: ex.distance_meters ?? null,
-        duration_seconds: ex.duration_seconds ?? null,
-        rest_seconds: ex.rest_seconds ?? null,
-        intensity_percent: ex.load_percent ?? ex.intensity_percent ?? null,
-        target_time_seconds: ex.target_time_seconds ?? null,
-        rpe: ex.rpe ?? null,
-        tempo: ex.tempo ?? null,
-        category: ex.category ?? null,
-        weight_kg: ex.weight ? parseWeightToKg(ex.weight) : null,
-        notes: ex.notes ?? null,
-        superset_group: ex.superset_group ?? null,
-        is_section_header: ex.is_section_header || false,
-      }))
+      const exerciseRows = exerciseRowsFromSession(workout.id, exercises)
 
       const { error: exErr } = await (supabase
         .from('exercises') as any)
         .insert(exerciseRows)
 
       if (exErr) {
-        console.error('Error inserting exercises for promoted session:', exErr)
-        // Don't throw — workout was created, exercises are non-critical
+        // A workout without its exercises is worse than none: undo and say so
+        await supabase.from('workouts').delete().eq('id', workout.id)
+        throw new Error(exErr.message)
       }
     }
 
@@ -302,27 +286,7 @@ export const planSessionsService = {
       .order('order_index', { ascending: false })
       .limit(1)
 
-    if (data && data.length > 0) {
-      return (data[0].order_index ?? 0) + 1
-    }
-    return 0
+    const last = data?.[0]
+    return last ? (last.order_index ?? 0) + 1 : 0
   },
-}
-
-/**
- * Parse a weight string to kg (simple helper for promote flow).
- * "100kg" → 100, "225lbs" → ~102, anything else → null
- */
-function parseWeightToKg(weight: string): number | null {
-  if (!weight) return null
-  const trimmed = weight.trim().toLowerCase()
-  if (trimmed.endsWith('%')) return null
-
-  const kgMatch = trimmed.match(/^([\d.]+)\s*kg$/i)
-  if (kgMatch) return parseFloat(kgMatch[1])
-
-  const lbMatch = trimmed.match(/^([\d.]+)\s*(lbs?|pounds?)$/i)
-  if (lbMatch) return Math.round(parseFloat(lbMatch[1]) * 0.4536 * 10) / 10
-
-  return null
 }

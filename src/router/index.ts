@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { reportError } from '@/utils/errorReporting'
+import { openedFromResetLink } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -19,6 +20,30 @@ const router = createRouter({
       meta: { requiresGuest: true }
     },
     {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('@/views/ForgotPasswordView.vue'),
+      meta: { requiresGuest: true }
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/ResetPasswordView.vue'),
+      meta: { public: true, plain: true }
+    },
+    {
+      path: '/terms',
+      name: 'terms',
+      component: () => import('@/views/legal/TermsView.vue'),
+      meta: { public: true, plain: true }
+    },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('@/views/legal/PrivacyView.vue'),
+      meta: { public: true, plain: true }
+    },
+    {
       path: '/onboarding',
       name: 'onboarding',
       component: () => import('@/views/OnboardingView.vue'),
@@ -28,7 +53,7 @@ const router = createRouter({
       path: '/invite/:code',
       name: 'invite-acceptance',
       component: () => import('@/views/InviteAcceptanceView.vue'),
-      meta: { title: 'Accept Invitation' }
+      meta: { title: 'Accept Invitation', public: true, plain: true }
     },
 
     // Protected routes (require authentication)
@@ -235,6 +260,12 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresAthlete: true }
     },
     {
+      path: '/athlete/results/:id',
+      name: 'workout-result',
+      component: () => import('@/views/athlete/WorkoutResultView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
       path: '/athlete/teams',
       name: 'athlete-teams',
       component: () => import('@/views/athlete/TeamsView.vue'),
@@ -290,6 +321,8 @@ const router = createRouter({
   }
 })
 
+let resetPending = openedFromResetLink
+
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
@@ -312,6 +345,16 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const isAuthenticated = authStore.isAuthenticated
+
+  // A reset link signs the person in wherever it lands, so take them to the new-password form
+  if (resetPending) {
+    resetPending = false
+    if (isAuthenticated && to.name !== 'reset-password') {
+      next({ name: 'reset-password' })
+      return
+    }
+  }
+
   const isCoach = authStore.isCoach
   const isAthlete = authStore.isAthlete
 
@@ -322,8 +365,8 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Signed in but no profile yet, or a coach/athlete mid-onboarding → finish onboarding first.
-  // Invite links stay reachable so an invited athlete can still see who invited them.
-  if (isAuthenticated && authStore.needsOnboarding && to.name !== 'onboarding' && to.name !== 'invite-acceptance') {
+  // Public pages stay reachable, such as an invite link that shows who invited them.
+  if (isAuthenticated && authStore.needsOnboarding && to.name !== 'onboarding' && !to.meta.public) {
     next({ name: 'onboarding' })
     return
   }

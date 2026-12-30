@@ -9,8 +9,8 @@ const authStore = useAuthStore()
 interface Row { exerciseName: string; pbType: 'time' | 'weight'; raw: string }
 
 const rows = ref<Row[]>([
-  { exerciseName: '100m', pbType: 'time', raw: '' },
-  { exerciseName: 'Back Squat', pbType: 'weight', raw: '' },
+  { exerciseName: '', pbType: 'time', raw: '' },
+  { exerciseName: '', pbType: 'weight', raw: '' },
 ])
 const saving = ref(false)
 const error = ref('')
@@ -25,9 +25,12 @@ function parseValue(r: Row): number {
 
 const invalid = (r: Row) => r.raw.trim() !== '' && !(parseValue(r) > 0)
 
+const unnamed = (r: Row) => r.raw.trim() !== '' && !r.exerciseName.trim()
+
 async function save() {
   if (!authStore.profile) return
-  if (rows.value.some(invalid)) { error.value = 'Check the highlighted values — times like 11.20 or 4:35.2, weights in kg.'; return }
+  if (rows.value.some(invalid)) { error.value = 'Check the highlighted values: times like 11.20 or 4:35.2, weights in kg.'; return }
+  if (rows.value.some(unnamed)) { error.value = 'Add the exercise or event for each result.'; return }
   saving.value = true
   error.value = ''
   try {
@@ -51,11 +54,11 @@ async function save() {
     <div v-for="(r, i) in rows" :key="i" class="grid grid-cols-[minmax(0,1fr)_minmax(0,7rem)] gap-3 items-end">
       <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-700">
         Exercise or event
-        <input v-model="r.exerciseName" type="text" class="input font-normal text-base" />
+        <input v-model="r.exerciseName" type="text" class="input font-normal text-base" :placeholder="r.pbType === 'time' ? 'Such as 5 km' : 'Such as deadlift'" :aria-invalid="unnamed(r)" />
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-700">
-        {{ r.pbType === 'time' ? 'Time (s)' : 'Best (kg)' }}
-        <input v-model="r.raw" type="text" inputmode="decimal" :placeholder="r.pbType === 'time' ? '11.20' : 'kg'" :aria-invalid="invalid(r)" :class="['input font-normal text-base', invalid(r) ? 'border-red-500' : '']" />
+        {{ r.pbType === 'time' ? 'Time' : 'Best (kg)' }}
+        <input v-model="r.raw" type="text" inputmode="decimal" :placeholder="r.pbType === 'time' ? '21:30' : 'kg'" :aria-invalid="invalid(r)" :class="['input font-normal text-base', invalid(r) ? 'border-red-500' : '']" />
       </label>
     </div>
 

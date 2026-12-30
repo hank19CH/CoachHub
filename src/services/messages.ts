@@ -63,7 +63,7 @@ export async function getOrCreateConversation(
       participant_2:profiles!participant_2_id(id, username, display_name, avatar_url, user_type)
     `)
     .or(`and(participant_1_id.eq.${userId},participant_2_id.eq.${otherUserId}),and(participant_1_id.eq.${otherUserId},participant_2_id.eq.${userId})`)
-    .single()
+    .maybeSingle()
 
   if (existing && !findError) {
     return {

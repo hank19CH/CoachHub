@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { lastErrorMessage } from '@/utils/errorReporting'
 import { ref, onMounted, onUnmounted, nextTick, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -135,12 +136,12 @@ async function handleFileSelect(event: Event) {
 
   const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime']
   if (!validTypes.includes(file.type)) {
-    alert('Please upload an image (JPG, PNG, GIF, WEBP) or video (MP4, MOV)')
+    lastErrorMessage.value = 'Please upload an image (JPG, PNG, GIF, WEBP) or video (MP4, MOV)'
     return
   }
 
   if (file.size > 10 * 1024 * 1024) {
-    alert('File must be less than 10MB')
+    lastErrorMessage.value = 'File must be less than 10MB'
     return
   }
 
@@ -166,7 +167,7 @@ async function handleFileSelect(event: Event) {
     scrollToBottom()
   } catch (error) {
     console.error('Error uploading file:', error)
-    alert('Failed to upload file')
+    lastErrorMessage.value = 'Failed to upload file'
   } finally {
     uploadingFile.value = false
     if (target) target.value = ''

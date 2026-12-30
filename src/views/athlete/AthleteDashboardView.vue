@@ -8,6 +8,8 @@ import type { Assignment } from '@/services/assignments'
 import AssignmentCard from '@/components/athlete/AssignmentCard.vue'
 import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
+import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
+import RecentResults from '@/components/athlete/RecentResults.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
 
 const router = useRouter()
@@ -155,11 +157,8 @@ onMounted(() => {
           <h1 class="text-3xl font-bold text-gray-900">
             {{ greeting }}, {{ authStore.profile?.display_name?.split(' ')[0] || 'Athlete' }}!
           </h1>
-          <p class="text-gray-600 mt-1">Ready to crush today's workouts?</p>
+          <p class="text-gray-600 mt-1">Here's your training.</p>
         </div>
-
-        <!-- Progress Stats -->
-        <ProgressStats class="mb-6" />
 
         <!-- Date Navigation -->
         <div class="flex items-center gap-3">
@@ -202,6 +201,7 @@ onMounted(() => {
 
     <!-- Main Content -->
     <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <ReadinessCheckIn v-if="isToday" class="mb-8" />
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center items-center py-20">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-summit-600"></div>
@@ -222,7 +222,7 @@ onMounted(() => {
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="assignments.length === 0" class="text-center py-20">
+      <div v-else-if="assignments.length === 0" class="text-center py-10">
         <svg class="w-20 h-20 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
@@ -271,6 +271,9 @@ onMounted(() => {
             />
           </div>
         </section>
+        <RecentResults class="mt-12" />
+        <!-- After the training itself, so today's session is on the first screen -->
+        <ProgressStats class="mt-12" />
       </template>
     </div>
 

@@ -68,7 +68,7 @@ function isActive(itemName: string, itemPath: string) {
 </script>
 
 <template>
-  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-feed-border safe-bottom">
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-feed-border safe-bottom">
     <div class="max-w-lg mx-auto px-2">
       <div class="flex items-center justify-around h-16">
         <router-link
