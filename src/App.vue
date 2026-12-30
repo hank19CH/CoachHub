@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
+import PublicLayout from '@/components/layout/PublicLayout.vue'
 import Toast from '@/components/ui/Toast.vue'
 import ErrorBoundary from '@/components/ui/ErrorBoundary.vue'
 import { lastErrorMessage } from '@/utils/errorReporting'
@@ -80,6 +81,13 @@ onUnmounted(() => {
       <p class="text-white/80 font-medium animate-pulse-subtle">Loading...</p>
     </div>
   </div>
+
+  <!-- Signed out on a page made for sharing -->
+  <PublicLayout v-else-if="!authStore.isAuthenticated && route.meta.shareable">
+    <ErrorBoundary>
+      <RouterView :key="route.fullPath" />
+    </ErrorBoundary>
+  </PublicLayout>
 
   <!-- Signed-out pages, and the few that look the same to everyone (invite, reset, legal) -->
   <AuthLayout v-else-if="!authStore.isAuthenticated || route.meta.plain" :wide="route.path === '/terms' || route.path === '/privacy'">

@@ -44,6 +44,7 @@ export const planPublishService = {
     const { data, error } = (await (supabase.from('workout_assignments') as any)
       .select('athlete_id, load_modifier')
       .eq('plan_id', planId)
+      .is('store_order_id', null) // people who bought it follow their own dates
       .order('assigned_date', { ascending: false })
       .limit(1000)) as { data: { athlete_id: string; load_modifier: number | null }[] | null; error: any }
     if (error) throw error

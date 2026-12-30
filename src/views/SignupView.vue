@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode } from '@/services/athletes'
+import { takeReturnTo } from '@/services/store'
 import type { UserType } from '@/types/database'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton.vue'
 
@@ -81,8 +82,8 @@ onMounted(() => {
     try { sessionStorage.setItem('pending_invite_code', inviteQuery) } catch { /* storage unavailable */ }
   }
 
-  // Auto-select athlete type if coming from any invite flow
-  if (inviteQuery) {
+  // Coming from an invite or a coach's page means training with a coach: go straight to an athlete account
+  if (inviteQuery || String(route.query.redirect ?? '').startsWith('/store/')) {
     userType.value = 'athlete'
     step.value = 2
   }
@@ -126,7 +127,8 @@ async function handleSubmit() {
         router.push('/')
       }
     } else {
-      router.push('/')
+      // Coaches and athletes set up their account first and are taken back from there
+      router.push((userType.value === 'follower' && takeReturnTo()) || '/')
     }
   } else {
     errorMessage.value = result.error || 'Signup failed'

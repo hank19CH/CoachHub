@@ -21,6 +21,9 @@ const sections = [
   ] },
   { heading: 'Paying', text: [
     'Prices and what they include are shown before you pay. Subscriptions renew until you cancel them. Cancel a subscription before you delete your account.',
+    `When you buy from a coach, you buy from them and pay them directly. ${legal.appName} provides the page and keeps a share of the price. Ask the coach first about a refund or a problem with what you bought.`,
+    'If you cancel a coaching or squad subscription, it runs to the end of the time you have paid for.',
+    'If you sell here, you are the seller. You are responsible for what you promise, for refunds the law requires, and for your own taxes.',
   ] },
   { heading: 'Ending it, and what we are responsible for', text: [
     'You can delete your account in Settings at any time.',

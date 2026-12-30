@@ -371,7 +371,8 @@ async function loadPosts(userId: string) {
       </div>
 
       <!-- Action buttons -->
-      <div class="mt-6 flex gap-3 justify-center">
+      <div class="mt-6 flex flex-wrap gap-3 justify-center">
+        <router-link v-if="displayProfile.user_type === 'coach'" :to="`/store/${displayProfile.username}`" class="btn-secondary">Programs and coaching</router-link>
         <template v-if="isOwnProfile">
           <router-link to="/settings" class="btn-secondary">
             Edit Profile

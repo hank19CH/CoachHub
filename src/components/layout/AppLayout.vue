@@ -21,6 +21,7 @@ const hideTopHeader = computed(() => {
 
 // Pages that need full width (no max-width constraint)
 const needsFullWidth = computed(() => {
+  if (route.meta.wide) return true
   const fullWidthRoutes = [
     '/coach/planner',
     '/coach/import',

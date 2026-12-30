@@ -15,6 +15,7 @@ const deleting = ref(false)
 const typed = ref('')
 const busy = ref(false)
 const error = ref('')
+const paying = ref(false) // tried to leave a coach they still pay
 
 onMounted(async () => {
   if (!authStore.isAthlete) return
@@ -32,7 +33,8 @@ async function confirmLeave() {
     await leaveCoach(coach.id)
     coaches.value = coaches.value.filter(c => c.id !== coach.id)
   } catch (e) {
-    reportError(e, 'leave coach')
+    if (/SUBSCRIPTION_ACTIVE/.test(String((e as Error)?.message))) paying.value = true
+    else reportError(e, 'leave coach')
   } finally {
     busy.value = false
     leaving.value = null
@@ -64,6 +66,9 @@ async function confirmDelete() {
         <span class="min-w-0 truncate">{{ coach.display_name }}</span>
         <button class="btn-secondary btn-sm flex-shrink-0" @click="leaving = coach">Leave</button>
       </div>
+      <p v-if="paying" role="alert" class="mt-2 text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
+        You still pay this coach. <router-link to="/purchases" class="font-semibold underline">Cancel the subscription</router-link> first, so you aren't charged again.
+      </p>
     </section>
 
     <section class="card p-4">

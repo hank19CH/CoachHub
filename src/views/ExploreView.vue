@@ -82,6 +82,13 @@ const roleLabel = { coach: 'Coach', athlete: 'Athlete', follower: '' }
     <p v-else-if="searching && !results.length" class="px-4 text-sm text-gray-500">Searching…</p>
     <p v-else-if="searched && !results.length" class="px-4 text-sm text-gray-600">Nobody found for “{{ query.trim() }}”.</p>
     <div v-else-if="!results.length" class="space-y-6">
+      <router-link to="/coaches" class="mx-4 flex items-center justify-between gap-3 rounded-2xl border border-summit-200 bg-summit-50 px-4 py-3">
+        <span>
+          <strong class="block text-sm text-summit-900">Find a coach</strong>
+          <span class="block text-sm text-gray-700">Search by sport, see what they offer, and apply.</span>
+        </span>
+        <svg class="w-5 h-5 text-summit-700 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+      </router-link>
       <SuggestedPeople />
       <section v-if="posts.length" aria-labelledby="new-posts" class="px-4">
         <h2 id="new-posts" class="font-display text-lg font-bold text-gray-900 mb-2">Posts from people you don't follow yet</h2>

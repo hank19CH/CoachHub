@@ -29,6 +29,11 @@ const iconType = computed(() => {
     workout_assigned: 'clipboard',
     workout_completed: 'check-circle',
     personal_best: 'trophy',
+    store_sale: 'trophy',
+    store_purchase: 'check-circle',
+    store_application: 'user-plus',
+    store_accepted: 'check-circle',
+    store_delivered: 'check-circle',
   }
   return map[props.notification.type] || 'bell'
 })
@@ -42,6 +47,11 @@ const iconBgColor = computed(() => {
     workout_assigned: 'bg-summit-100',
     workout_completed: 'bg-emerald-100',
     personal_best: 'bg-yellow-100',
+    store_sale: 'bg-emerald-100',
+    store_purchase: 'bg-summit-100',
+    store_application: 'bg-purple-100',
+    store_accepted: 'bg-emerald-100',
+    store_delivered: 'bg-emerald-100',
   }
   return map[props.notification.type] || 'bg-gray-100'
 })
@@ -55,6 +65,11 @@ const iconColor = computed(() => {
     workout_assigned: 'text-summit-700',
     workout_completed: 'text-emerald-600',
     personal_best: 'text-yellow-600',
+    store_sale: 'text-emerald-600',
+    store_purchase: 'text-summit-700',
+    store_application: 'text-purple-600',
+    store_accepted: 'text-emerald-600',
+    store_delivered: 'text-emerald-600',
   }
   return map[props.notification.type] || 'text-gray-600'
 })

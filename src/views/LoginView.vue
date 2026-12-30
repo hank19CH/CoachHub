@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode } from '@/services/athletes'
+import { takeReturnTo } from '@/services/store'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton.vue'
 
 const router = useRouter()
@@ -41,8 +42,8 @@ async function handleSubmit() {
       }
     } else {
       // Normal login flow
-      const redirect = route.query.redirect as string
-      router.push(redirect || '/')
+      const cameFrom = takeReturnTo() // read either way, so it can't resurface later
+      router.push((route.query.redirect as string) || cameFrom || '/')
     }
   } else {
     errorMessage.value = result.error || 'Sign in failed'
