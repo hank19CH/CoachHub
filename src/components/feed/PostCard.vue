@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { deletePost } from '@/services/social'
 import type { PostWithAuthor } from '@/types/database'
 import MediaCarousel from './MediaCarousel.vue'
+import SafetyMenu from '@/components/social/SafetyMenu.vue'
 import type { WorkoutCardData } from './MediaCarousel.vue'
 import { reportActionError } from '@/utils/errorReporting'
 
@@ -200,6 +201,7 @@ const isOwnPost = computed(() => authStore.user?.id === props.post.author_id)
 
 const emit = defineEmits<{
   (e: 'deleted', postId: string): void
+  (e: 'blocked', userId: string): void
 }>()
 
 async function handleDeletePost() {
@@ -279,6 +281,13 @@ function goToPost() {
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
           </svg>
         </button>
+        <SafetyMenu
+          target="post"
+          :target-id="post.id"
+          :user-id="post.author_id"
+          :username="post.author.username"
+          @blocked="emit('blocked', $event)"
+        />
       </div>
     </header>
 

@@ -71,7 +71,11 @@ export async function getPostComments(postId: string, limit = 50) {
 
   return (data || []).map((comment: any) => {
     const author = Array.isArray(comment.author) ? comment.author[0] : comment.author
-    return { ...comment, author }
+    // A private account's profile is hidden from people who don't follow it
+    return {
+      ...comment,
+      author: author ?? { id: comment.author_id, username: '', display_name: 'Private account', avatar_url: null },
+    }
   })
 }
 

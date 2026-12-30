@@ -817,6 +817,37 @@ Threaded comments on posts.
 
 ---
 
+### `blocks`
+Hides two people from each other in the social features and messages. Coaching data is not affected. Rules apply both ways through `is_blocked_with()`.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| **blocker_id** | `uuid` PK | NO | — | FK → profiles. Only this person can read the row |
+| **blocked_id** | `uuid` PK | NO | — | FK → profiles |
+| created_at | `timestamptz` | NO | `now()` | |
+
+---
+
+### `reports`
+Written only by `submit_report()`. No access through the API: review in the Supabase dashboard and set `status`.
+
+| Column | Type | Nullable | Default | Notes |
+|--------|------|----------|---------|-------|
+| **id** | `uuid` PK | NO | `gen_random_uuid()` | |
+| created_at | `timestamptz` | NO | `now()` | |
+| status | `text` | NO | `'open'` | open/actioned/dismissed |
+| target_type | `text` | NO | — | post/comment/profile |
+| target_id | `uuid` | NO | — | No FK: the report outlives deleted content |
+| reason | `text` | NO | — | spam, harassment, hate, nudity, violence, self_harm, impersonation, other |
+| details | `text` | YES | — | Up to 1000 characters |
+| snapshot | `jsonb` | NO | — | The content as it was when reported |
+| reported_user_id | `uuid` | YES | — | FK → profiles, SET NULL |
+| reporter_id | `uuid` | YES | — | FK → profiles, SET NULL |
+
+**Constraints:** one open report per reporter and item (partial unique index)
+
+---
+
 ## Domain: Groups & Teams
 
 ### `teams`
@@ -1149,6 +1180,12 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `search_people(text, max)` | `table` | People by name or username, private accounts included; basic fields only |
 | `get_account_card(username)` | `table` | The same basic fields for one account |
 | `get_follow_requests()` | `table` | Requests waiting for the signed-in user |
+| `is_blocked_with(user)` | `boolean` | Either person has blocked the other, for RLS |
+| `is_coaching_with(user)` | `boolean` | Active coach-athlete link either way, for RLS |
+| `apply_block()` | `trigger` | Ends follows and clears social notifications between the two |
+| `skip_blocked_notifications()` | `trigger` | Drops notifications between blocked accounts, except coaching ones |
+| `get_blocked_accounts()` | `table` | Accounts the signed-in user has blocked |
+| `submit_report(type, id, reason, details)` | `void` | Saves a report with a snapshot; 20 a day per person (raises `rate_limited`) |
 | `notify_new_follower()` | `trigger` | Notifies on a follow, a request and an accepted request |
 | `accept_requests_when_public()` | `trigger` | Accepts waiting requests when a private account goes public |
 | `guard_athlete_assignment_update()` | `trigger` | Athletes may only change a session's status and day |
@@ -1164,6 +1201,8 @@ Tracks upgrade prompt interactions for analytics and deduplication.
 | `trg_posts_guard_counters` | `posts` | BEFORE INSERT OR UPDATE OF likes_count, comments_count | `guard_post_counters()` |
 | `trg_follows_guard_write` | `follows` | BEFORE INSERT OR UPDATE | `guard_follow_write()` |
 | `on_new_follow` | `follows` | AFTER INSERT OR UPDATE OF status | `notify_new_follower()` |
+| `trg_blocks_apply` | `blocks` | AFTER INSERT | `apply_block()` |
+| `trg_notifications_skip_blocked` | `notifications` | BEFORE INSERT | `skip_blocked_notifications()` |
 | `trg_profiles_accept_requests` | `profiles` | AFTER UPDATE OF is_private | `accept_requests_when_public()` |
 | `trg_likes_rate_limit` / `trg_comments_rate_limit` / `trg_follows_rate_limit` | `likes` / `comments` / `follows` | BEFORE INSERT | `enforce_social_rate_limit()` |
 

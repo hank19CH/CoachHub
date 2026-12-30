@@ -7,6 +7,7 @@ import { getStreak } from '@/utils/streaks'
 import type { Profile, CoachProfile, UserStreak } from '@/types/database'
 import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
+import SafetyMenu from '@/components/social/SafetyMenu.vue'
 import FollowButton from '@/components/social/FollowButton.vue'
 import { getAccountCard, type AccountCard } from '@/services/social'
 import { getOrCreateConversation } from '@/services/messages'
@@ -294,6 +295,15 @@ async function loadPosts(userId: string) {
   </div>
 
   <div v-else-if="lockedAccount" class="p-6 text-center">
+    <div v-if="!isOwnProfile" class="flex justify-end">
+      <SafetyMenu
+        target="profile"
+        :target-id="lockedAccount.id"
+        :user-id="lockedAccount.id"
+        :username="lockedAccount.username"
+        @blocked="router.replace('/')"
+      />
+    </div>
     <img
       :src="lockedAccount.avatar_url || '/default-avatar.svg'"
       :alt="lockedAccount.display_name"
@@ -319,6 +329,16 @@ async function loadPosts(userId: string) {
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       </router-link>
+    </div>
+
+    <div v-if="!isOwnProfile" class="flex justify-end px-4 pt-3">
+      <SafetyMenu
+        target="profile"
+        :target-id="displayProfile.id"
+        :user-id="displayProfile.id"
+        :username="displayProfile.username"
+        @blocked="router.replace('/')"
+      />
     </div>
 
     <!-- Profile Header -->
@@ -500,6 +520,7 @@ async function loadPosts(userId: string) {
           :key="post.id"
           :post="post"
           @deleted="handlePostDeleted"
+          @blocked="router.replace('/')"
         />
       </div>
     </div>

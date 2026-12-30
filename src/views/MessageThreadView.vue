@@ -10,6 +10,7 @@ import {
   subscribeToConversation,
   uploadMessageAttachment
 } from '@/services/messages'
+import { reportActionError } from '@/utils/errorReporting'
 import type { Message, Conversation } from '@/services/messages'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { format, isToday, isYesterday } from 'date-fns'
@@ -118,7 +119,7 @@ async function handleSend() {
     await nextTick()
     scrollToBottom()
   } catch (error) {
-    console.error('Error sending message:', error)
+    reportActionError(error, 'message')
     // Restore the message on failure
     newMessage.value = content
   } finally {
