@@ -131,12 +131,15 @@ export async function completeWorkout(
     await savePersonalBests(athleteId, bests, new Map(saved.map(r => [r.exercise_id, r.id])))
 
     // 3. Update assignment status to completed
-    const { error: updateError } = await supabase
+    //    (a row the database's access rules hide is skipped without an error, so check one changed)
+    const { data: updated, error: updateError } = await supabase
       .from('workout_assignments')
       .update({ status: 'completed' })
       .eq('id', assignmentId)
+      .select('id')
 
     if (updateError) throw updateError
+    if (!updated?.length) throw new Error('The session could not be marked as completed')
 
     // 4. Update workout streak
     await updateStreak(athleteId)
