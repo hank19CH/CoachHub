@@ -28,6 +28,9 @@ const isTrialing = computed(() => sub.value?.subscription_status === 'trialing')
 const isPastDue = computed(() => sub.value?.subscription_status === 'past_due')
 const isFree = computed(() => sub.value?.subscription_tier === 'free' || !sub.value)
 
+// Given by CoachHub from the admin portal: nothing in Stripe to show or manage
+const isGift = computed(() => !isFree.value && !sub.value?.stripe_subscription_id)
+
 const trialDaysLeft = computed(() => {
   if (!isTrialing.value || !sub.value?.trial_ends_at) return 0
   const end = new Date(sub.value.trial_ends_at).getTime()
@@ -132,7 +135,8 @@ async function openPortal() {
           </span>
         </div>
 
-        <div v-if="!isFree" class="mt-4 pt-4 border-t border-gray-100 space-y-2">
+        <p v-if="isGift" class="mt-4 pt-4 border-t border-gray-100 text-sm text-gray-700">Free, from CoachHub. There’s nothing to pay.</p>
+        <div v-else-if="!isFree" class="mt-4 pt-4 border-t border-gray-100 space-y-2">
           <div class="flex justify-between text-sm">
             <span class="text-gray-500">Billing</span>
             <span class="text-gray-900 font-medium capitalize">{{ sub?.billing_interval ?? 'monthly' }}</span>
@@ -146,7 +150,7 @@ async function openPortal() {
         <!-- Actions -->
         <div class="mt-5 space-y-2">
           <button
-            v-if="!isFree"
+            v-if="!isFree && !isGift"
             @click="openPortal"
             :disabled="portalLoading"
             class="w-full bg-white border border-gray-300 text-gray-700 text-sm font-semibold py-2.5 rounded-lg hover:border-summit-400 hover:text-summit-600 transition-all"
@@ -154,7 +158,7 @@ async function openPortal() {
             {{ portalLoading ? 'Loading...' : 'Manage Subscription' }}
           </button>
           <button
-            v-if="isFree || sub?.subscription_tier === 'coach'"
+            v-if="isFree || (sub?.subscription_tier === 'coach' && !isGift)"
             @click="router.push('/pricing')"
             class="w-full bg-summit-600 text-white text-sm font-semibold py-2.5 rounded-lg hover:bg-summit-700 transition-colors"
           >

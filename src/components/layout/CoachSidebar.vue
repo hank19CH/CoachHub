@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -17,12 +17,14 @@ const coachNavItems = [
   { icon: 'store', label: 'Store', route: '/coach/store' },
 ]
 
-const secondaryNavItems = [
+const secondaryNavItems = computed(() => [
   { icon: 'feed', label: 'Feed', route: '/' },
   { icon: 'messages', label: 'Messages', route: '/messages' },
   { icon: 'notifications', label: 'Notifications', route: '/notifications' },
   { icon: 'billing', label: 'Billing', route: '/coach/billing' },
-]
+  ...(authStore.isAdmin ? [{ icon: 'admin', label: 'Admin', route: '/admin' }] : []),
+])
+onMounted(() => authStore.checkAdmin())
 
 function isActive(itemRoute: string) {
   if (itemRoute === '/') return route.path === '/'
@@ -123,6 +125,10 @@ const avatarUrl = computed(() => authStore.avatarUrl)
         <!-- Billing -->
         <svg v-else-if="item.icon === 'billing'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+        </svg>
+        <!-- Admin -->
+        <svg v-else-if="item.icon === 'admin'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zm-3 9l2 2 4-4" />
         </svg>
         <span class="hidden lg:block text-sm font-medium">{{ item.label }}</span>
       </router-link>

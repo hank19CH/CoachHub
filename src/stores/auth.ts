@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
   const coachSubscription = ref<CoachSubscription | null>(null)
   const sessionExpired = ref(false)
+  const isAdmin = ref(false)
 
   // Getters
   const isAuthenticated = computed(() => !!user.value)
@@ -42,6 +43,10 @@ export const useAuthStore = defineStore('auth', () => {
   })
   const onboardingFlags = computed(() => profile.value?.onboarding_flags ?? [])
 
+  // Signing in or up. `loading` replaces the whole page, which would throw away the form and its error
+  // message, so it only goes on once the person is in.
+  let authenticating = false
+
   // Actions
   async function initialize() {
     try {
@@ -59,6 +64,8 @@ export const useAuthStore = defineStore('auth', () => {
 
       // Listen for auth changes
       supabase.auth.onAuthStateChange(async (event, newSession) => {
+        // From here the page changes layout, so cover it until the profile is in
+        if (authenticating && newSession) loading.value = true
         session.value = newSession
         user.value = newSession?.user || null
 
@@ -116,6 +123,28 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Asked once per person; the database checks again on every admin call (migration 20270109).
+  let adminCheck: { userId: string; done: Promise<void> } | null = null
+  function checkAdmin(): Promise<void> {
+    const userId = user.value?.id
+    if (!userId) {
+      adminCheck = null
+      isAdmin.value = false
+      return Promise.resolve()
+    }
+    if (adminCheck?.userId !== userId) {
+      isAdmin.value = false
+      const done = (async () => {
+        const { data, error: checkError } = await supabase.rpc('is_app_admin' as any)
+        if (user.value?.id !== userId) return
+        isAdmin.value = !checkError && (data as unknown) === true
+        if (checkError) adminCheck = null // ask again next time
+      })()
+      adminCheck = { userId, done }
+    }
+    return adminCheck.done
+  }
+
   async function refreshSubscription() {
     if (!user.value || !profile.value || profile.value.user_type !== 'coach') return
     const { fetchCoachSubscription } = await import('@/services/billing')
@@ -130,7 +159,7 @@ export const useAuthStore = defineStore('auth', () => {
     username: string
   ) {
     try {
-      loading.value = true
+      authenticating = true
       error.value = null
 
       // Create auth user with metadata
@@ -167,6 +196,7 @@ export const useAuthStore = defineStore('auth', () => {
       console.error('Signup error:', e)
       return { success: false, error: errorMessage }
     } finally {
+      authenticating = false
       loading.value = false
     }
   }
@@ -268,7 +298,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signIn(email: string, password: string) {
     try {
-      loading.value = true
+      authenticating = true
       error.value = null
 
       const { error: authError } = await supabase.auth.signInWithPassword({
@@ -281,8 +311,10 @@ export const useAuthStore = defineStore('auth', () => {
       return { success: true }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Sign in failed'
+      if (/user is banned/i.test(error.value)) error.value = 'This account has been suspended for breaking the rules in our Terms.'
       return { success: false, error: error.value }
     } finally {
+      authenticating = false
       loading.value = false
     }
   }
@@ -343,6 +375,7 @@ export const useAuthStore = defineStore('auth', () => {
     error,
     coachSubscription,
     sessionExpired,
+    isAdmin,
     // Getters
     isAuthenticated,
     isCoach,
@@ -361,6 +394,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Actions
     initialize,
     fetchProfile,
+    checkAdmin,
     refreshSubscription,
     signUp,
     createProfile,

@@ -1,22 +1,12 @@
 import { supabase } from '@/lib/supabase'
+import type { ReportReason } from '@/utils/reportReasons'
 
 // Rules live in migration 20270104_report_and_block.sql: hiding and refusing is
 // done by the database, so nothing here needs to filter blocked accounts.
 
 export type ReportTarget = 'post' | 'comment' | 'profile'
 
-export const REPORT_REASONS = [
-  { value: 'spam', label: 'Spam or scam' },
-  { value: 'harassment', label: 'Bullying or harassment' },
-  { value: 'hate', label: 'Hate speech' },
-  { value: 'nudity', label: 'Nudity or sexual content' },
-  { value: 'violence', label: 'Violence or threats' },
-  { value: 'self_harm', label: 'Self-harm or eating disorders' },
-  { value: 'impersonation', label: 'Pretending to be someone else' },
-  { value: 'other', label: 'Something else' },
-] as const
-
-export type ReportReason = (typeof REPORT_REASONS)[number]['value']
+export { REPORT_REASONS, type ReportReason } from '@/utils/reportReasons'
 
 /** Reporting the same thing twice keeps the first report. */
 export async function submitReport(target: ReportTarget, targetId: string, reason: ReportReason, details = '') {

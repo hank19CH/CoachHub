@@ -16,6 +16,7 @@ const sections = [
     'A coach you buy from or apply to sees your name, photo and what you wrote to them. Buying a one-off program does not let the coach see your results. Reviews are public and show your name.',
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
+    'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results or check-ins.',
     'We do not sell your information or show you ads.',
   ] },
   { heading: 'Services we use', text: [

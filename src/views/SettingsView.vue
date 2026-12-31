@@ -54,6 +54,7 @@ const currentAvatar = computed(() => {
 })
 
 onMounted(async () => {
+  authStore.checkAdmin()
   await loadProfile()
   await loadSports()
 })
@@ -585,6 +586,7 @@ async function handleSignOut() {
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
               </svg>
             </router-link>
+            <router-link v-if="authStore.isAdmin" to="/admin" class="block p-3 rounded-xl hover:bg-gray-50">Admin</router-link>
           </div>
         </div>
 

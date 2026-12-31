@@ -315,6 +315,14 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
 
+    // Running the platform
+    {
+      path: '/admin/:tab(reports|people|sales|errors)?',
+      name: 'admin',
+      component: () => import('@/views/admin/AdminView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true, wide: true }
+    },
+
     // Pricing page (public)
     {
       path: '/pricing',
@@ -413,6 +421,14 @@ router.beforeEach(async (to, from, next) => {
   if (to.meta.requiresCoach && !isCoach) {
     next({ name: 'feed' })
     return
+  }
+
+  if (to.meta.requiresAdmin) {
+    await authStore.checkAdmin()
+    if (!authStore.isAdmin) {
+      next({ name: 'feed' })
+      return
+    }
   }
 
   // Check if route requires athlete role
