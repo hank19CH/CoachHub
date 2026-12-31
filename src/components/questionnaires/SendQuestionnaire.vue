@@ -55,7 +55,7 @@ async function send() {
   try {
     const sent = await sendForm(props.formId, chosen.value, start.value, every.value)
     const left = chosen.value.length - sent
-    emit('sent', `Sent to ${sent} ${sent === 1 ? 'athlete' : 'athletes'}.${left ? ` ${left} ${left === 1 ? 'was' : 'were'} left out: they said no to it in the last 30 days, or already have it.` : ''}`)
+    emit('sent', `Sent to ${sent} ${sent === 1 ? 'athlete' : 'athletes'}.${left ? ` ${left} ${left === 1 ? 'was' : 'were'} left out: they already have it, or have paused new requests.` : ''}`)
   } catch (e) {
     reportError(e, 'SendQuestionnaire')
     error.value = 'It was not sent. Check the start date and try again.'

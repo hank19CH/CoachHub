@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import PauseRequests from '@/components/athlete/PauseRequests.vue'
 import DocumentCard from '@/components/documents/DocumentCard.vue'
 import { fetchMyCoaches, type MyCoach } from '@/services/account'
 import { closeRequest, deleteDocument, documentDay, fetchDocumentNotices, fetchMyDocuments, fetchRequestsToMe, shareDocument, type MyDocument, type RequestToMe } from '@/services/documents'
@@ -92,7 +93,8 @@ async function change(action: () => Promise<unknown>) {
             <button class="btn-secondary flex-1" :disabled="busy" @click="change(() => closeRequest(r.id))">No thanks</button>
             <router-link :to="{ path: '/documents/new', query: { for: r.id } }" class="btn-secondary flex-1 text-center">Add a new one</router-link>
           </div>
-          <p class="text-sm text-gray-600">If you say no, {{ r.coach.display_name }} sees that you did, and can't ask for a document again for 30 days.</p>
+          <p class="text-sm text-gray-600">If you say no, {{ r.coach.display_name }} sees that you did.</p>
+          <PauseRequests :coach-id="r.coach.id" :name="r.coach.display_name" />
         </section>
 
         <section>

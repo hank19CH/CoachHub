@@ -14,7 +14,7 @@ const sections = [
   { heading: 'Who can see it', text: [
     'A coach you have not accepted sees only your public profile and the posts you let them see.',
     'A coach you accept also sees your name and photo if your account is private, and the sessions they set for you: whether you did them, your results, your notes to them and any personal best set in one. They do not see sessions from another coach.',
-    'Your check-ins, your other personal bests, and your events and goals are shared with a coach only if you say yes to that coach. A coach can ask. We keep the date of each request and answer, and the wording you were shown. You can stop sharing at any time in Settings.',
+    'Your check-ins, your other personal bests, and your events and goals are shared with a coach only if you say yes to that coach. A coach can ask, and you can pause their requests. We keep the date of each request and answer, the wording you were shown, and any pause you set, which that coach can see. You can stop sharing at any time in Settings.',
     'Questionnaire answers are private to you unless you share that set with a coach. You can stop sharing or delete them at any time under Questionnaires. Documents work the same way, one at a time, under My documents.',
     'If you leave a coach, or they remove you, they lose access to your results and everything you shared straight away. They can still see the sessions they wrote for you.',
     'A coach you buy from or apply to sees your name, photo and what you wrote to them. Buying a one-off program does not let the coach see your results. Reviews are public and show your name.',

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { fetchMyCoaches, type MyCoach } from '@/services/account'
 import { describeShare, fetchNotices, fetchShares, setSharing, shareDay, SHARE_KINDS, SHARE_LABELS, type Share, type ShareKind } from '@/services/sharing'
 import { reportError } from '@/utils/errorReporting'
+import PauseRequests from '@/components/athlete/PauseRequests.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
 const me = useAuthStore().user!.id
@@ -90,6 +91,7 @@ async function answer(coachId: string, kind: ShareKind, share: boolean) {
               </button>
             </div>
           </div>
+          <PauseRequests class="p-4" :coach-id="coach.id" :name="coach.display_name" />
         </section>
 
         <router-link to="/questionnaires" class="card p-4 block">

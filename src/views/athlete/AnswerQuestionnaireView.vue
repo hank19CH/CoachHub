@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import PauseRequests from '@/components/athlete/PauseRequests.vue'
 import QuestionFields from '@/components/questionnaires/QuestionFields.vue'
 import { endSend, fetchAnswerNotices, fetchSentToMe, saveAnswers, type SentToMe } from '@/services/questionnaires'
 import { answersToSave, dueSince, repeatLabel, type Answers } from '@/utils/questionnaire'
@@ -93,7 +94,8 @@ async function decline() {
           </div>
           <button class="btn-primary w-full" :disabled="busy" @click="state = 'questions'">Start</button>
           <button class="btn-secondary w-full" :disabled="busy" @click="decline">{{ send.every_days ? 'Stop asking me this' : 'No thanks' }}</button>
-          <p class="text-sm text-gray-600">If you say no, {{ send.coach.display_name }} sees that you did, and can't send it again for 30 days.</p>
+          <p class="text-sm text-gray-600">If you say no, {{ send.coach.display_name }} sees that you did.</p>
+          <PauseRequests :coach-id="send.coach.id" :name="send.coach.display_name" />
         </template>
         <form v-else class="space-y-6" @submit.prevent>
           <QuestionFields v-model="answers" :questions="send.form.questions" class="card p-4" />

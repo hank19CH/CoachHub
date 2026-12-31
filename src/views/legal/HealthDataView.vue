@@ -17,7 +17,7 @@ const sections = [
     'You. A coach sees it only after you accept them as your coach and also say yes to sharing check-ins with them. A coach can ask, and nothing is shared unless you say yes.',
     'A coach sees questionnaire answers only if you share that set of answers with them. If you save them only for yourself, we do not tell the coach.',
     'A coach sees a document only if you share that document with them. A coach can ask for one and say why, and you can say no.',
-    'We keep the date of each request and answer, and the wording you were shown. You can read that record in Settings, under what your coaches see.',
+    'We keep the date of each request and answer, and the wording you were shown. You can read that record in Settings, under what your coaches see. If a coach asks too often, you can pause their requests there.',
     'Supabase stores it for us. The admin screens of the app do not show check-ins, questionnaire answers or documents, but the people who run the service can reach the database it is stored in.',
   ] },
   { heading: 'Your choices', text: [
