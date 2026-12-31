@@ -114,7 +114,7 @@ begin
 end $$;
 
 -- 4. The gate, on every call to the data API (tables, functions and GraphQL).
---    Uploads are covered in 6. Not covered: Realtime, which only delivers, and AI drafting, which keeps nothing here.
+--    Files are covered in 6. Not covered: Realtime, which only delivers, and AI drafting, which keeps nothing here.
 create or replace function public.check_request()
 returns void language plpgsql stable security definer set search_path = public as $$
 declare
@@ -152,10 +152,13 @@ returns setof text language sql stable security definer set search_path = public
   select attachment_url from messages where sender_id = auth.uid() and attachment_url is not null;
 $$;
 
--- 6. Uploads don't pass the gate in 4.
+-- 6. Files don't pass the gate in 4: no uploads, and no opening athletes' documents. People still reach their own, to delete them.
 drop policy if exists "Uploads need an answer about where you live" on storage.objects;
 create policy "Uploads need an answer about where you live" on storage.objects as restrictive for insert to authenticated
   with check ((select public.i_am_eligible()));
+drop policy if exists "Shared documents need an answer about where you live" on storage.objects;
+create policy "Shared documents need an answer about where you live" on storage.objects as restrictive for select to authenticated
+  using (bucket_id <> 'athlete-documents' or (storage.foldername(name))[1] = (select auth.uid())::text or (select public.i_am_eligible()));
 
 -- 7. A locked account is hidden like a suspended one, and coaches stop seeing a locked athlete's data.
 create or replace function public.is_blocked_with(other_user uuid)
