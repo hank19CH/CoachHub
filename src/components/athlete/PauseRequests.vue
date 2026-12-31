@@ -44,13 +44,18 @@ async function pause(days: (typeof PAUSE_DAYS)[number] | 0) {
       <span class="text-gray-700">New requests from {{ name }} are paused until {{ shareDay(until) }}.</span>
       <button type="button" class="btn-secondary btn-sm flex-shrink-0" :disabled="busy" @click="pause(0)">End pause</button>
     </div>
-    <button v-else-if="!choosing" type="button" class="min-h-[44px] font-medium text-summit-700" @click="choosing = true">Getting too many requests?</button>
-    <div v-else class="space-y-2">
-      <p class="text-gray-700">Pause new requests from {{ name }}, including documents and questionnaires. They will see that you paused them. You can end the pause at any time in Settings.</p>
-      <div class="flex gap-2">
-        <button v-for="d in PAUSE_DAYS" :key="d" type="button" class="btn-secondary btn-sm flex-1" :disabled="busy" @click="pause(d)">{{ d }} days</button>
+    <template v-else>
+      <button type="button" class="min-h-[44px] flex items-center gap-1 font-medium text-summit-700" :aria-expanded="choosing" @click="choosing = !choosing">
+        Pause new requests…
+        <svg class="w-4 h-4 transition-transform" :class="choosing && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+      </button>
+      <div v-if="choosing" class="space-y-2">
+        <p class="text-gray-700">This covers every new request from {{ name }}, including documents and questionnaires. They will see that you paused them. You can end the pause at any time in Settings.</p>
+        <div class="flex gap-2">
+          <button v-for="d in PAUSE_DAYS" :key="d" type="button" class="btn-secondary btn-sm flex-1" :disabled="busy" @click="pause(d)">{{ d }} days</button>
+        </div>
       </div>
-    </div>
+    </template>
     <p v-if="failed" role="alert" class="mt-2 text-red-700">That did not go through. Try again.</p>
   </div>
 </template>
