@@ -9,6 +9,7 @@ import AssignmentCard from '@/components/athlete/AssignmentCard.vue'
 import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
 import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
+import WelcomeCards from '@/components/athlete/WelcomeCards.vue'
 import AccessRequests from '@/components/athlete/AccessRequests.vue'
 import DueQuestionnaires from '@/components/questionnaires/DueQuestionnaires.vue'
 import RecentResults from '@/components/athlete/RecentResults.vue'
@@ -221,6 +222,7 @@ onMounted(() => {
 
     <!-- Main Content -->
     <div v-else class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <WelcomeCards class="mb-8" />
       <AccessRequests class="mb-8" />
       <DueQuestionnaires v-if="isToday" class="mb-8" />
       <ReadinessCheckIn v-if="isToday" class="mb-8" />

@@ -18,6 +18,7 @@ export interface DocumentRequest {
   reason: string
   created_at: string
   closed_at: string | null
+  welcome_id: string | null
   closed_as: 'shared' | 'declined' | 'withdrawn' | 'link' | null
 }
 export interface RequestToMe extends DocumentRequest { coach: { id: string; display_name: string } }
@@ -106,10 +107,10 @@ export async function deleteDocument(doc: AthleteDocument): Promise<void> {
 // Coach
 export const fetchSharedDocuments = (athleteId: string) =>
   run<AthleteDocument[]>(db.from('athlete_documents').select(DOCUMENT).eq('athlete_id', athleteId).order('dated', { ascending: false }))
-/** The newest request this coach made */
-export const fetchLastRequest = (athleteId: string, me: string) =>
-  run<DocumentRequest | null>(db.from('document_requests').select('*').eq('athlete_id', athleteId).eq('coach_id', me)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle())
+/** What this coach asked for, newest first. One open request at a time, plus those from the welcome package. */
+export const fetchMyRequests = (athleteId: string, me: string) =>
+  run<DocumentRequest[]>(db.from('document_requests').select('*').eq('athlete_id', athleteId).eq('coach_id', me)
+    .order('created_at', { ascending: false }).limit(50))
 export const requestDocument = (athleteId: string, what: string, reason: string) =>
   run<null>(db.rpc('request_document', { p_athlete: athleteId, p_what: what, p_reason: reason }))
 

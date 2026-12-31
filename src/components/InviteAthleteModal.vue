@@ -51,6 +51,7 @@
       <div v-else>
         <p class="text-gray-600 mb-4">
           Share this link with your athlete. They'll be able to create an account and automatically join your roster.
+          Joining this way is free. To be paid first, send the link to an offer in <router-link to="/coach/store" class="font-semibold text-summit-700 underline">your store</router-link>.
         </p>
 
         <!-- Invite Link Display -->

@@ -107,7 +107,7 @@ Requested by Henry 2026-12-30:
 - [x] **Coach videos on exercises** (PR 11): the athlete can play the coach's video from the exercise in their session
 - [x] **Video or lesson as a session item** (built 2026-12-31): the coach adds a video link, text or both to a session, the athlete ticks it off, and the coach sees which were ticked and which weren't. A session can be lessons only, so this also covers a welcome video. Stored in `exercises` with `is_lesson`; a lesson belongs to its own week, so the Block Modeler doesn't repeat it.
 - [ ] **Educational content for a week or day:** a lesson module that accompanies a plan week or a single day
-- [ ] **Coach welcome and onboarding videos:** shown to an athlete when they join a coach (separate from the app's own onboarding in Sprint 14.5)
+- [x] **Coach welcome and onboarding videos** (20270121, links in the welcome package): shown to an athlete when they join a coach (separate from the app's own onboarding in Sprint 14.5)
 - [ ] **Possible paid upgrade:** the educational module as an upsell on the coach subscription; the basic subscription keeps building and sending programs, athlete completion, feedback and results
 
 Proposals (Claude, 2026-12-30; not approved):
@@ -130,7 +130,9 @@ Notes:
 - **Club / brand accounts + marketplace**
 - **Phase 2 program engine migration** (held until beta feedback)
 - **AI Assist + Plan Analytics** (parked — refine and return)
-- **Athlete library** (in progress): 1. consent and per-coach sharing (done, 20270112), 2. questionnaires coaches build and send (done, 20270113), 3. athlete documents (done, 20270115; athletes can pause a coach's requests, 20270117), 4. training notes (built, 20270118). Athletes upload and share for themselves; no therapist logins for now (Henry, 2026-12-31).
+- **Athlete library** (in progress): 1. consent and per-coach sharing (done, 20270112), 2. questionnaires coaches build and send (done, 20270113), 3. athlete documents (done, 20270115; athletes can pause a coach's requests, 20270117), 4. training notes (done, 20270118). Athletes upload and share for themselves; no therapist logins for now (Henry, 2026-12-31).
+- **Joining a coach** (built, 20270121): one link to an offer, pay, join, then the coach's welcome package arrives as one checklist. A program can add its buyer to the roster. Files a coach sends are links for now. Raised by Henry on 2026-12-31.
+- **Coach notebook** (built, 20270119): a coach's private notes on planning and training theory, with search. Raised by Henry on 2026-12-31.
 - **States we do not serve** (20270114): nobody living in Washington, Nevada or Connecticut (Henry, 2026-12-31). The list is the `regions` table; tick or untick `blocked`. An age question can join the same step once Henry decides.
 - **Training history timeline** (possible future feature, on hold): a view of an athlete's training history over time. Raised by Henry on 2026-12-31, who asked to note it and not build it yet.
 

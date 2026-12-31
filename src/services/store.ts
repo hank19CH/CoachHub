@@ -68,7 +68,8 @@ export async function startPayoutOnboarding(country: string, username: string): 
   return url
 }
 
-export const storeUrl = (username: string) => `${window.location.origin}/store/${encodeURIComponent(username)}`
+/** The coach's page, or the link to one offer on it */
+export const storeUrl = (username: string, offerId?: string) => `${window.location.origin}/store/${encodeURIComponent(username)}${offerId ? `/${offerId}` : ''}`
 
 // ─── Coach: products ────────────────────────────────────────────────
 export const listMyProducts = (coachId: string) =>
@@ -95,6 +96,7 @@ export async function saveProduct(coachId: string, d: ProductDraft): Promise<Sto
     plan_id: d.kind === 'program' || d.kind === 'coaching' ? d.plan_id : null,
     group_id: d.kind === 'squad' ? d.group_id : null,
     requires_application: recurring && d.requires_application,
+    joins_roster: d.kind === 'program' && d.joins_roster,
     max_active: recurring ? d.max_active : null,
     turnaround_days: d.kind === 'service' ? d.turnaround_days : null,
     buyer_question: d.kind === 'service' ? d.buyer_question.trim() || null : null,

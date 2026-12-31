@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import WelcomeCards from '@/components/athlete/WelcomeCards.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { getStreak } from '@/utils/streaks'
 import TourGuide, { type TourStep } from '@/components/onboarding/TourGuide.vue'
@@ -131,6 +132,8 @@ function navigateTo(path: string) {
 
     <!-- Tools Grid -->
     <div class="max-w-lg mx-auto px-4 py-6 space-y-8">
+      <WelcomeCards />
+
       <!-- Streak Card -->
       <div v-if="streak && streak.current_streak > 0" class="bg-gradient-to-r from-valencia-500 to-valencia-600 rounded-xl p-4">
         <div class="flex items-center justify-between">

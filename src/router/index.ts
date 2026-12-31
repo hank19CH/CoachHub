@@ -265,6 +265,30 @@ const router = createRouter({
     },
 
     {
+      path: '/coach/notebook',
+      name: 'coach-notebook',
+      component: () => import('@/views/coach/NotebookView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/notebook/new',
+      name: 'new-notebook-note',
+      component: () => import('@/views/coach/NotebookNoteView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/notebook/:id',
+      name: 'notebook-note',
+      component: () => import('@/views/coach/NotebookNoteView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/welcome',
+      name: 'coach-welcome',
+      component: () => import('@/views/coach/WelcomePackageView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
       path: '/coach/questionnaires',
       name: 'coach-questionnaires',
       component: () => import('@/views/coach/QuestionnairesView.vue'),
@@ -288,6 +312,12 @@ const router = createRouter({
       path: '/questionnaires',
       name: 'my-questionnaires',
       component: () => import('@/views/athlete/QuestionnairesView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
+      path: '/welcome/:id',
+      name: 'welcome',
+      component: () => import('@/views/athlete/WelcomeView.vue'),
       meta: { requiresAuth: true, requiresAthlete: true }
     },
     {
@@ -364,7 +394,7 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresCoach: true }
     },
     {
-      path: '/store/:username',
+      path: '/store/:username/:offer?', // with an offer: the one link a coach sends
       name: 'storefront',
       component: () => import('@/views/StorefrontView.vue'),
       meta: { shareable: true, wide: true }

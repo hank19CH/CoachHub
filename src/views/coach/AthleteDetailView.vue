@@ -9,6 +9,7 @@ import { reportError } from '@/utils/errorReporting'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import TrainingTrends from '@/components/progress/TrainingTrends.vue'
 import PersonalBests from '@/components/progress/PersonalBests.vue'
+import SendWelcome from '@/components/coach/SendWelcome.vue'
 import SharedDocuments from '@/components/documents/SharedDocuments.vue'
 import CoachNotes from '@/components/notes/CoachNotes.vue'
 import SharedAnswers from '@/components/questionnaires/SharedAnswers.vue'
@@ -127,6 +128,8 @@ const about = computed(() => [overview.value?.sport, ...(overview.value?.events 
         <div v-if="about"><dt class="font-semibold text-gray-900">Sport</dt><dd class="text-gray-700">{{ about }}</dd></div>
         <div v-if="overview?.goals.length"><dt class="font-semibold text-gray-900">Goals</dt><dd class="text-gray-700">{{ overview.goals.join(', ') }}</dd></div>
       </dl>
+
+      <SendWelcome :athlete-id="athleteId" :name="athlete?.display_name || 'The athlete'" class="mt-6" />
 
       <!-- Compliance Metrics -->
       <div v-if="compliance" class="mt-8">

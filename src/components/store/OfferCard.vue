@@ -18,6 +18,7 @@ const facts = computed(() => {
   const list: string[] = []
   const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
   if (p.kind === 'program' && p.sessions) list.push(n(p.weeks, 'week'), n(p.sessions, 'session'))
+  if (p.joins_roster) list.push('With coaching')
   if (p.kind === 'service' && p.turnaround_days) list.push(`Done within ${n(p.turnaround_days, 'day')}`)
   if (isRecurring(p.kind)) list.push('Cancel any time')
   if (p.spots_left) list.push(`${n(p.spots_left, 'spot')} left`)

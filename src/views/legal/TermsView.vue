@@ -29,6 +29,7 @@ const sections = computed(() => [
     'If you are a coach and an athlete shares information with you, use it only to coach that athlete. Ask only for what you need to plan their training. Do not pass it on, and stop using it when they stop sharing. When we tell you an athlete has deleted something they shared, delete any copies and notes you made of it.',
     'If you write training notes about an athlete, they see every one, can let their other coaches read them and can delete any of them. Keep notes to training, and leave out injuries and health details.',
     'If you are a coach, you are responsible for having any consent the law requires before you ask for, write down or use information about an athlete\'s health. That covers notes, messages, feedback and questionnaires.',
+    'Your coach notebook is for your own planning and ideas. Do not keep notes about an athlete there. Use their training notes, so they can see them.',
     'Training carries a risk of injury. Check with a doctor before you start if you have an injury or a health condition, and stop if something hurts. Nothing here is medical advice.',
   ] },
   { heading: 'What is yours', text: [
