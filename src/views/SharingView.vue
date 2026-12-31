@@ -92,6 +92,11 @@ async function answer(coachId: string, kind: ShareKind, share: boolean) {
           </div>
         </section>
 
+        <router-link to="/questionnaires" class="card p-4 block">
+          <span class="block font-medium text-gray-900">Questionnaire answers</span>
+          <span class="block text-sm text-gray-600">You share these one set at a time. See and change who has them.</span>
+        </router-link>
+
         <details v-if="record.length" class="card p-4">
           <summary class="font-semibold text-gray-900 cursor-pointer">Your record</summary>
           <ul class="mt-3 divide-y divide-gray-100 text-sm">

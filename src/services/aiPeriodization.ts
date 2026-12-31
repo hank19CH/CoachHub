@@ -130,7 +130,6 @@ export const aiPeriodizationService = {
     athleteLevel?: string
     sessionsPerWeek?: number
     equipment?: string[]
-    injuries?: string
     coachPrompt: string
     athleteId?: string
     conversationHistory?: ConversationMessage[]
@@ -153,7 +152,6 @@ export const aiPeriodizationService = {
           athleteLevel: options.athleteLevel,
           sessionsPerWeek: options.sessionsPerWeek,
           equipment: options.equipment,
-          injuries: options.injuries,
           coachPrompt: options.coachPrompt,
           athleteContext,
           methodologyContext,
@@ -208,7 +206,6 @@ export const aiPeriodizationService = {
     targetRpe?: number
     dayOfWeek?: number
     athleteLevel?: string
-    injuries?: string
     equipment?: string[]
     coachPrompt: string
     athleteId?: string
@@ -236,7 +233,6 @@ export const aiPeriodizationService = {
           targetRpe: options.targetRpe,
           dayOfWeek: options.dayOfWeek,
           athleteLevel: options.athleteLevel,
-          injuries: options.injuries,
           equipment: options.equipment,
           coachPrompt: options.coachPrompt,
           athleteContext,

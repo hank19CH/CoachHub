@@ -42,6 +42,13 @@ const tools: ToolSection[] = [
         path: '/athlete/dashboard',
         icon: 'lightning',
         color: 'bg-valencia-600'
+      },
+      {
+        name: 'Questionnaires',
+        description: 'From your coaches, and your answers',
+        path: '/questionnaires',
+        icon: 'receipt',
+        color: 'bg-summit-700'
       }
     ]
   },

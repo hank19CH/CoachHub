@@ -25,8 +25,8 @@ const note = defineModel<string>('note', { required: true })
       <ScaleTaps v-if="askEffort" v-model="effort" class="mt-5" label="How hard was the whole session?" :max="10" low="Very easy" high="All out" />
 
       <label for="finish-note" class="label mt-5">Note for your coach</label>
-      <textarea id="finish-note" v-model="note" rows="3" maxlength="1000" class="input resize-none" placeholder="How it felt, any pain, anything you changed"></textarea>
-      <p class="helper-text">Optional.</p>
+      <textarea id="finish-note" v-model="note" rows="3" maxlength="1000" class="input resize-none" placeholder="How it went, anything you changed"></textarea>
+      <p class="helper-text">Optional. Your coach sees this note.</p>
 
       <div class="mt-5 flex gap-3">
         <button type="button" class="btn-secondary flex-1" :disabled="saving" @click="emit('cancel')">Go back</button>

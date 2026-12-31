@@ -48,7 +48,6 @@ Deno.serve(async (req) => {
       athleteLevel,
       sessionsPerWeek,
       equipment,
-      injuries,
       conversationHistory,
     } = body
 
@@ -106,7 +105,6 @@ ${methodologyContext ? `${methodologyContext}\n` : ''}**Requirements:**
 - Athlete Level: ${athleteLevel || 'intermediate'}
 - Sessions Per Week: ${sessionsPerWeek || 4}
 ${equipment?.length ? `- Equipment: ${equipment.join(', ')}` : ''}
-${injuries ? `- Injuries/Limitations: ${injuries}` : ''}
 
 **Coach Instructions:**
 ${coachPrompt}
