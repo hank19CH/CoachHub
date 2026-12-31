@@ -303,6 +303,12 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresAthlete: true }
     },
     {
+      path: '/notes',
+      name: 'my-notes',
+      component: () => import('@/views/athlete/NotesView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
       path: '/questionnaires/:id',
       name: 'answer-questionnaire',
       component: () => import('@/views/athlete/AnswerQuestionnaireView.vue'),

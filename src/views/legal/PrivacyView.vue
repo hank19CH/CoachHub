@@ -8,7 +8,7 @@ const sections = [
   { heading: 'What we keep', text: [
     'Your account: name, username, email address, photo and bio, and whether you are a coach, an athlete or a follower. Coaches can add qualifications, experience, location and a website.',
     'The US state you live in, or that you live outside the United States, and when you told us. We use it only to check that we can offer you the app. We do not ask for your address or work out where you are from your device. Nobody else sees it in the app. If we turn you away before you have a profile, we keep nothing.',
-    'Your training: plans, sessions, results, personal bests, goals, session notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. Answers to a coach\'s questionnaire are treated the same way and kept only if you save them. Documents you save under My documents are treated the same way too. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
+    'Your training: plans, sessions, results, personal bests, goals, session notes, training notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. Answers to a coach\'s questionnaire are treated the same way and kept only if you save them. Documents you save under My documents are treated the same way too, and so are training notes you write yourself. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
@@ -17,16 +17,17 @@ const sections = [
     'A coach you accept also sees your name and photo if your account is private, and the sessions they set for you: whether you did them, your results, your notes to them and any personal best set in one. They do not see sessions from another coach.',
     'Your check-ins, your other personal bests, and your events and goals are shared with a coach only if you say yes to that coach. A coach can ask, and you can pause their requests. We keep the date of each request and answer, the wording you were shown, and any pause you set, which that coach can see. You can stop sharing at any time in Settings.',
     'Questionnaire answers are private to you unless you share that set with a coach. You can stop sharing or delete them at any time under Questionnaires. Documents work the same way, one at a time, under My documents.',
+    'Your own training notes are private unless you share them, one at a time. You see every training note a coach writes about you. That coach can read it while they coach you, and you can share it with another coach or delete it.',
     'If you leave a coach, or they remove you, they lose access to your results and everything you shared straight away. They can still see the sessions they wrote for you.',
     'A coach you buy from or apply to sees your name, photo and what you wrote to them. Buying a one-off program does not let the coach see your results. Reviews are public and show your name.',
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
-    'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers or documents.',
+    'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents or training notes.',
     'We do not sell your information or show you ads.',
   ] },
   { heading: 'Services we use', text: [
     'Supabase stores the data and files, Vercel hosts the website, and Stripe takes payments. We never see or keep full card numbers.',
-    'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers and documents are not sent.',
+    'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers, documents and training notes are not sent.',
   ] },
   { heading: 'On your device', text: [
     'We keep you signed in and save a session in progress on your phone, so a lost signal does not lose your results. We do not use advertising cookies.',
@@ -34,7 +35,7 @@ const sections = [
   ] },
   { heading: 'Your choices', text: [
     'You can change your profile, delete your posts, delete one check-in or all of them, choose what each coach sees, leave a coach and delete your account in the app. Deleting your account from Settings removes your profile, results, check-ins, posts, comments and conversations straight away. Copies in backups are removed as those backups expire.',
-    'When a coach deletes their account, sessions their athletes have finished stay with those athletes.',
+    'When a coach deletes their account, sessions their athletes have finished stay with those athletes. So do training notes the coach wrote about them, without the coach\'s name.',
     `To ask for a copy of your information or a correction: ${contact}`,
   ] },
 ]

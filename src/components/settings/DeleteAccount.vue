@@ -38,8 +38,8 @@ async function confirmDelete() {
     <h3 class="font-semibold text-gray-900">Delete your account for good?</h3>
     <p class="text-sm text-gray-700">
       {{ isCoach
-        ? 'This removes your profile, plans, programs, groups, posts and conversations. Your athletes lose any sessions they have not done yet, and keep the ones they finished.'
-        : 'This removes your profile, results, personal bests, check-ins, posts and conversations.' }}
+        ? 'This removes your profile, plans, programs, groups, posts and conversations. Your athletes lose any sessions they have not done yet, and keep the ones they finished and any training notes you wrote, without your name.'
+        : 'This removes your profile, results, personal bests, check-ins, documents, training notes, posts and conversations.' }}
       It can't be undone.
     </p>
     <label class="label" for="confirm-delete">Type DELETE to confirm</label>

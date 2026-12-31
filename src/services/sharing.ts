@@ -36,7 +36,7 @@ export async function fetchShares(filter: Partial<Pick<Share, 'athlete_id' | 'co
   return (data as Share[]).sort((a, b) => at(b).localeCompare(at(a)))
 }
 
-type NoticeKind = ShareKind | 'keep_check_ins' | 'keep_answers' | 'share_answers' | 'keep_documents' | 'share_document'
+type NoticeKind = ShareKind | 'keep_check_ins' | 'keep_answers' | 'share_answers' | 'keep_documents' | 'share_document' | 'keep_note' | 'share_note'
 /** The exact wording to show before someone says yes. It is sent back with the answer and kept. */
 export async function fetchNotices(): Promise<Record<NoticeKind, string>> {
   const rows = await call<{ kind: string; notice: string }[]>('sharing_notices')
