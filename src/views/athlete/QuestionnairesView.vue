@@ -108,7 +108,7 @@ async function change(action: () => Promise<unknown>) {
           </template>
         </section>
         <ConfirmDialog :open="!!deleting" :loading="busy" confirm-text="Delete" title="Delete these answers?"
-          message="They are removed for you and for any coach you share them with." @confirm="change(() => deleteAnswers(deleting!))" @cancel="deleting = null" />
+          message="They are removed for you and for any coach you share them with. If a coach could see them, we ask them to delete any copies." @confirm="change(() => deleteAnswers(deleting!))" @cancel="deleting = null" />
       </template>
     </div>
   </div>

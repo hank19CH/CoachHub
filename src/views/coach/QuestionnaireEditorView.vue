@@ -161,7 +161,7 @@ onBeforeRouteLeave(to => {
             <div>
               <label for="form-reason" class="label">Why you ask</label>
               <textarea id="form-reason" v-model="reason" rows="2" maxlength="500" class="input"></textarea>
-              <p class="helper-text">Athletes see this before the first question. Ask only what you will use.</p>
+              <p class="helper-text">Athletes see this before the first question. Ask only what you need to plan their training.</p>
             </div>
           </div>
           <QuestionEditor v-for="(q, i) in questions" :key="i" v-model="questions[i]!" :index="i" :before="questions.slice(0, i)" :last="i === questions.length - 1"

@@ -67,7 +67,7 @@ export async function deleteMyAccount(userId: string): Promise<void> {
   const { data: avatars, error: avatarError } = await supabase.storage.from('avatars').list('', { search: userId, limit: 100 })
   if (avatarError) throw avatarError
   await removeFiles('avatars', (avatars ?? []).map(f => f.name).filter(n => n.startsWith(userId)))
-  for (const bucket of ['post-media', 'program-imports']) {
+  for (const bucket of ['post-media', 'program-imports', 'athlete-documents']) {
     await removeFiles(bucket, await filesUnder(bucket, userId))
   }
   const { data: sent, error: sentError } = await (supabase as any).rpc('my_message_files')

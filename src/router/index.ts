@@ -291,6 +291,18 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresAthlete: true }
     },
     {
+      path: '/documents',
+      name: 'my-documents',
+      component: () => import('@/views/athlete/DocumentsView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
+      path: '/documents/new',
+      name: 'add-document',
+      component: () => import('@/views/athlete/AddDocumentView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
       path: '/questionnaires/:id',
       name: 'answer-questionnaire',
       component: () => import('@/views/athlete/AnswerQuestionnaireView.vue'),
