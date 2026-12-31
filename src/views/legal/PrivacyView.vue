@@ -29,7 +29,7 @@ const sections = [
     'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents, training notes or coach notebooks.',
   ] },
   { heading: 'What we use it for', text: [
-    'Health information: only to show you your own history, share it with the people you choose, and keep it safe and working. This means check-ins, questionnaire answers, documents, training notes, notes to your coach, coach feedback, messages, and what you write to a coach when you apply or buy. We treat all of it as health information, because any of it can mention an injury or how you feel.',
+    'Health information: only to show you your own history, share it with the people you choose, and keep it safe and working. This means check-ins, questionnaire answers, documents, training notes, notes to your coach, coach feedback, messages, coach notebooks, and what you write to a coach when you apply or buy. We treat all of it as health information, because any of it can mention an injury or how you feel.',
     'Everything else: to run the app, fix problems, see how the app is used, improve it, build new features and, in the future, choose which ads you see. This covers your public profile, posts, likes, comments, follows and interests, your plans, sessions, results, personal bests, events and goals, and what you buy and sell. We may also turn it into totals and trends that do not identify anyone.',
     'Where you live and whether you are 18 or over: only to check that we can offer you the app.',
   ] },
