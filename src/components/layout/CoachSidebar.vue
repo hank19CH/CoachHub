@@ -15,6 +15,7 @@ const coachNavItems = [
   { icon: 'groups', label: 'Groups', route: '/coach/groups' },
   { icon: 'questionnaires', label: 'Questionnaires', route: '/coach/questionnaires' },
   { icon: 'import', label: 'Import', route: '/coach/import' },
+  { icon: 'notebook', label: 'Notebook', route: '/coach/notebook' },
   { icon: 'philosophy', label: 'Philosophy', route: '/coach/philosophy' },
   { icon: 'store', label: 'Store', route: '/coach/store' },
 ]
@@ -94,6 +95,11 @@ const avatarUrl = computed(() => authStore.avatarUrl)
         <svg v-else-if="item.icon === 'store'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M3 9h18M3 9a3 3 0 006 0m0 0a3 3 0 006 0m0 0a3 3 0 006 0M5 12v8h14v-8M10 20v-5h4v5" />
         </svg>
+        <!-- Notebook -->
+        <svg v-else-if="item.icon === 'notebook'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 3h11a1 1 0 011 1v16a1 1 0 01-1 1H7a2 2 0 01-2-2V5a2 2 0 012-2zm2 0v18M12 8h4M12 12h4" />
+        </svg>
+
         <!-- Philosophy -->
         <svg v-else-if="item.icon === 'questionnaires'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6" />

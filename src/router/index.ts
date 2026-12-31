@@ -265,6 +265,24 @@ const router = createRouter({
     },
 
     {
+      path: '/coach/notebook',
+      name: 'coach-notebook',
+      component: () => import('@/views/coach/NotebookView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/notebook/new',
+      name: 'new-notebook-note',
+      component: () => import('@/views/coach/NotebookNoteView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/notebook/:id',
+      name: 'notebook-note',
+      component: () => import('@/views/coach/NotebookNoteView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
       path: '/coach/questionnaires',
       name: 'coach-questionnaires',
       component: () => import('@/views/coach/QuestionnairesView.vue'),
