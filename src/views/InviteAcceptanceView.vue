@@ -83,7 +83,7 @@ async function accept() {
         <router-link to="/settings" class="btn-secondary w-full">Go to Settings</router-link>
       </div>
       <div v-else class="mt-5 space-y-3">
-        <p class="text-sm text-gray-600">They will see your training, results, check-ins and goals. You can leave at any time.</p>
+        <p class="text-sm text-gray-600">They will see the sessions they set for you and your results in them. Anything else is shared only if you say yes. You can leave at any time.</p>
         <p v-if="error" role="alert" class="error-text">{{ error }}</p>
         <button v-if="authStore.isAuthenticated" class="btn-primary w-full" :disabled="busy" @click="accept">{{ busy ? 'Connecting...' : 'Accept' }}</button>
         <template v-else>

@@ -131,6 +131,7 @@ Notes:
 - **Phase 2 program engine migration** (held until beta feedback)
 - **AI Assist + Plan Analytics** (parked — refine and return)
 - **Athlete library** (in progress): 1. consent and per-coach sharing (done, 20270112), 2. questionnaires coaches build and send (20270113), 3. athlete documents, 4. training notes. Athletes upload and share for themselves; no therapist logins for now (Henry, 2026-12-31).
+- **States we do not serve** (20270114): nobody living in Washington, Nevada or Connecticut (Henry, 2026-12-31). The list is the `regions` table; tick or untick `blocked`. An age question can join the same step once Henry decides.
 - **Training history timeline** (possible future feature, on hold): a view of an athlete's training history over time. Raised by Henry on 2026-12-31, who asked to note it and not build it yet.
 
 ## Decisions

@@ -70,10 +70,9 @@ export async function deleteMyAccount(userId: string): Promise<void> {
   for (const bucket of ['post-media', 'program-imports']) {
     await removeFiles(bucket, await filesUnder(bucket, userId))
   }
-  const { data: sent, error: sentError } = await supabase
-    .from('messages').select('attachment_url').eq('sender_id', userId).not('attachment_url', 'is', null)
+  const { data: sent, error: sentError } = await (supabase as any).rpc('my_message_files')
   if (sentError) throw sentError
-  await removeFiles('message-attachments', (sent ?? []).flatMap((m: any) => m.attachment_url.split('/message-attachments/')[1] ?? []))
+  await removeFiles('message-attachments', ((sent ?? []) as string[]).flatMap(url => url.split('/message-attachments/')[1] ?? []))
 
   const { error } = await supabase.rpc('delete_my_account')
   if (error) throw error

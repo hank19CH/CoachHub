@@ -1,11 +1,28 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { fetchRegions } from '@/services/eligibility'
 import LegalPage from './LegalPage.vue'
 import { legal } from '@/config/legal'
 
-const sections = [
+// Read from the list the database enforces, so the two can't differ
+const blocked = ref<string[]>([])
+onMounted(async () => {
+  try {
+    blocked.value = (await fetchRegions()).filter(r => r.blocked).map(r => r.name)
+  } catch (e) {
+    console.error('Error loading regions:', e)
+  }
+})
+
+const sections = computed(() => [
   { heading: 'The agreement', text: [
     `These terms are between you and ${legal.operator || `the operator of ${legal.appName}`}. By creating an account you agree to them.`,
     'If you are under 18, a parent or guardian must agree for you.',
+  ] },
+  { heading: 'Where you can use it', text: [
+    `${legal.appName} is not available to people who live in these places: ${blocked.value.join(', ') || 'see the list when you sign up'}. We ask where you live when you join and once a year, and you agree to answer truthfully.`,
+    'If you move to one of them, change it in Settings before you use the app again. Your account is then locked: your profile is hidden, coaches lose access to your training, and you can only cancel subscriptions and delete the account. We may delete it 30 days after it is locked.',
+    'We may add places to the list. If we add yours, your account is locked in the same way.',
   ] },
   { heading: 'Training and your health', text: [
     `Coaches write the training on ${legal.appName}. They are independent and responsible for the training and advice they give. We do not check it, and we do not check every coach's qualifications.`,
@@ -31,7 +48,7 @@ const sections = [
     'We work to keep the service running and your data safe, but cannot promise it will never fail. Nothing in these terms takes away rights you have by law, including consumer rights.',
     'If we change these terms in a way that matters, we will tell you in the app first.',
   ] },
-]
+])
 </script>
 
 <template><LegalPage title="Terms of service" :sections="sections" /></template>

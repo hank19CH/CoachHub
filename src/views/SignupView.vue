@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode } from '@/services/athletes'
 import { takeReturnTo } from '@/services/store'
 import type { UserType } from '@/types/database'
+import RegionSelect from '@/components/auth/RegionSelect.vue'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton.vue'
 
 const router = useRouter()
@@ -20,6 +21,8 @@ const password = ref('')
 const confirmPassword = ref('')
 const displayName = ref('')
 const username = ref('')
+const region = ref('')
+const regionBlocked = ref(false)
 const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
@@ -62,7 +65,9 @@ const canSubmit = computed(() => {
     password.value.length >= 8 &&
     passwordsMatch.value &&
     displayName.value &&
-    username.value.length >= 3
+    username.value.length >= 3 &&
+    region.value &&
+    !regionBlocked.value
   )
 })
 
@@ -111,7 +116,8 @@ async function handleSubmit() {
     password.value,
     userType.value,
     displayName.value,
-    username.value
+    username.value,
+    region.value
   )
 
   if (result.success) {
@@ -231,6 +237,8 @@ async function handleSubmit() {
         >
           {{ errorMessage }}
         </div>
+
+        <RegionSelect v-model="region" v-model:blocked="regionBlocked" />
 
         <!-- Display Name -->
         <div>
