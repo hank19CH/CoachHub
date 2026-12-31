@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode, lookupInviteCode } from '@/services/athletes'
 import { fetchMyCoaches } from '@/services/account'
 import { fetchCoachProfile } from '@/services/invites'
+import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,6 +85,7 @@ async function accept() {
       </div>
       <div v-else class="mt-5 space-y-3">
         <p class="text-sm text-gray-600">They will see the sessions they set for you and your results in them. Anything else is shared only if you say yes. You can leave at any time.</p>
+        <CoachNotesNotice :coach-name="coach.display_name" />
         <p v-if="error" role="alert" class="error-text">{{ error }}</p>
         <button v-if="authStore.isAuthenticated" class="btn-primary w-full" :disabled="busy" @click="accept">{{ busy ? 'Connecting...' : 'Accept' }}</button>
         <template v-else>

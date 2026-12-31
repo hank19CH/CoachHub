@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode } from '@/services/athletes'
+import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 import { takeReturnTo } from '@/services/store'
 import type { UserType } from '@/types/database'
 import RegionSelect from '@/components/auth/RegionSelect.vue'
@@ -330,6 +331,8 @@ async function handleSubmit() {
             Passwords don't match
           </p>
         </div>
+
+        <CoachNotesNotice v-if="pendingInviteCode" />
 
         <!-- Submit button -->
         <button

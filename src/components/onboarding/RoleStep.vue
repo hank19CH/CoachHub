@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { acceptInviteCode } from '@/services/athletes'
 import { reportError } from '@/utils/errorReporting'
+import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 import type { UserType } from '@/types/database'
 
 const emit = defineEmits<{ (e: 'created', type: UserType): void }>()
@@ -97,6 +98,8 @@ async function submit() {
     </div>
 
     <p v-if="error" role="alert" class="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 max-w-2xl">{{ error }}</p>
+
+    <CoachNotesNotice v-if="inviteCode && role === 'athlete'" />
 
     <div class="flex flex-wrap items-center gap-4">
       <button type="submit" :disabled="!canSubmit" class="btn-primary min-h-[52px] px-7 text-base disabled:opacity-50">
