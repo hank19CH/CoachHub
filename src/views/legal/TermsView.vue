@@ -32,10 +32,12 @@ const sections = computed(() => [
     'Training carries a risk of injury. Check with a doctor before you start if you have an injury or a health condition, and stop if something hurts. Nothing here is medical advice.',
   ] },
   { heading: 'What is yours', text: [
-    'You own what you post and the programs you write. You let us store it and show it to the people you choose, so that the service works.',
-    'We may use how you use the social features for advertising, as the Privacy page explains. We do not use your training, health or coaching information for it.',
+    'You own what you post and the programs you write. You let us store, copy, resize and show it to the people you choose, and use it in the ways the Privacy page lists. We do not pay for this.',
+    'That permission ends when you delete the content, apart from backups until they expire. Sessions your athletes have finished stay with them.',
+    'We may use information about how you use the app, training results included, to improve it and to choose ads. We do not use health information for ads. The Privacy page says what counts as health information.',
     'Other people can copy or pass on what you post. Think before you post anything about your health.',
     'Only post or import what you have the right to use.',
+    'If you send us an idea for the app, we can use it without paying you.',
   ] },
   { heading: 'How to behave', text: [
     'No harassment, hate, threats, sexual content involving minors, spam, impersonation or illegal activity. Do not try to get at other people\'s data or break the service.',

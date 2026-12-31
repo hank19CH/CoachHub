@@ -14,7 +14,7 @@ const sections = [
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
   { heading: 'Who can see it', text: [
-    'Your training, health and coaching information is shared only with the people you choose, such as a coach you accept. The companies under Services we use store or process it for us, and the law can require us to hand information over.',
+    'Your training, health and coaching information is shared only with the people you choose, such as a coach you accept. The companies under Services we use store or process it for us, and the law can require us to hand information over. If the business is sold, the new owner takes over your information, this page still applies to it, and we will tell you in the app first.',
     'A coach you have not accepted sees only your public profile and the posts you let them see.',
     'A coach you accept also sees your name and photo if your account is private, and the sessions they set for you: whether you did them, your results, your notes to them and any personal best set in one. They do not see sessions from another coach.',
     'Your check-ins, your other personal bests, your events and goals, and your training notes are shared with a coach only if you say yes to that coach. A coach can ask, and you can pause their requests. We keep the date of each request and answer, the wording you were shown, and any pause you set, which that coach can see. You can stop sharing at any time in Settings.',
@@ -25,12 +25,17 @@ const sections = [
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
     'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents or training notes.',
-    'We do not sell your information.',
+  ] },
+  { heading: 'What we use it for', text: [
+    'Health information: only to show you your own history, share it with the people you choose, and keep it safe and working. This means check-ins, questionnaire answers, documents, training notes, notes to your coach, coach feedback, messages, and what you write to a coach when you apply or buy. We treat all of it as health information, because any of it can mention an injury or how you feel.',
+    'Everything else: to run the app, fix problems, see how the app is used, improve it, build new features and, in the future, choose which ads you see. This covers your public profile, posts, likes, comments, follows and interests, your plans, sessions, results, personal bests, events and goals, and what you buy and sell. We may also turn it into totals and trends that do not identify anyone.',
+    'Where you live and whether you are 18 or over: only to check that we can offer you the app.',
   ] },
   { heading: 'Advertising', text: [
-    'We do not show ads today. We may in the future use how you use the social features to choose ads: your posts, likes, comments, who you follow and your public profile. Before we start, we will update this page and tell you in the app, including what choices you have.',
-    'We do not use your training, health or coaching information for advertising. That covers your sessions, results, check-ins, questionnaire answers, documents, notes, coach feedback and messages.',
-    'If you put any of that in a post, such as an injury, a scan or a session\'s results, we do not use it to choose ads either. But people who can see a post can copy it or pass it on, and we cannot control that. Leave out anything you want to keep private.',
+    'We do not show ads today. Before we start, we will update this page and tell you in the app, including what choices you have.',
+    'We never use health information to choose ads. That includes health details in a post, such as an injury or a scan. A personal best or a result on its own is training information, not health information.',
+    'We do not sell your information. If we show ads, an advertiser can tell us the kind of people it wants to reach, such as sprinters, and we choose who sees the ad. We do not tell the advertiser who you are.',
+    'People who can see a post can copy it or pass it on, and we cannot control that. Leave out anything you want to keep private.',
   ] },
   { heading: 'Services we use', text: [
     'Supabase stores the data and files, Vercel hosts the website, and Stripe takes payments. We never see or keep full card numbers.',
