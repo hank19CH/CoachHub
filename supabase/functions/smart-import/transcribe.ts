@@ -47,7 +47,7 @@ export const TRANSCRIPT_SCHEMA = {
             items: {
               type: 'object',
               properties: {
-                exercise: text('Exercise name exactly as written, shorthand included'),
+                exercise: text('Exercise name exactly as written, shorthand included unless the file has a key for it'),
                 sets: text('Number of sets, or ""'),
                 reps: text('Reps per set as written, such as "8-10", "5/side" or "AMRAP", or ""'),
                 load: text('Weight, percentage or intensity with its unit, or ""'),
@@ -80,7 +80,7 @@ export const TRANSCRIBE_PROMPT = `You copy a coach's training program into a tab
 
 Copy, don't interpret:
 - Copy every session and every exercise, in the order written. Never summarise, skip, merge, correct or add anything.
-- Copy names and values exactly as written. Don't expand shorthand, convert units, do sums or fill in typical values.
+- Copy names and values exactly as written. Don't expand shorthand, convert units, do sums or fill in typical values. The one exception: when the file has its own key, such as "BS = Back squat", write the exercise's full name from the key.
 - Give each value the unit the file gives it, whether that unit is beside the value, in its column heading or in a legend. If a heading says "Rest (min)" and the cell says 2, write "2 min". If the file gives no unit, write the bare number.
 - Put each value in the field it belongs to. "3x10 @ 70%" is sets 3, reps 10, load 70%. "5x30m" is sets 5, distance 30 m. "3x30s" is sets 3, time 30 s. Words that fit no field go in notes.
 - Keep a written note whole. If a number only makes sense with the words around it, such as "80% by the end" or "drop to 60% if sore", leave the whole note in notes and don't put the number in a field.
@@ -89,6 +89,7 @@ Copy, don't interpret:
 Laying it out:
 - Write one session for each training session in each week. When weeks sit side by side in columns, or the file lists changes week by week, write out every week in full.
 - When a heading covers several rows or cells, such as a week, day, section or shared rest, apply it to everything it covers.
+- A remark about a whole session, week or program goes once, in the notes of the first exercise it covers. Don't repeat it on every exercise.
 - When the file says to repeat something ("same as week 1", "x2 rounds"), copy the words into notes. Write out the repeated session only if the file is plain about what it contains.
 - A rest day with nothing to do needs no session.
 
