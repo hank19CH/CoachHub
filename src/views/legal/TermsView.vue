@@ -17,7 +17,7 @@ onMounted(async () => {
 const sections = computed(() => [
   { heading: 'The agreement', text: [
     `These terms are between you and ${legal.operator || `the operator of ${legal.appName}`}. By creating an account you agree to them.`,
-    'If you are under 18, a parent or guardian must agree for you.',
+    'You must be 18 or over. We ask when you join, and you agree to answer truthfully. If you are a coach, invite only athletes who are 18 or over. If you tell us you are under 18, or we learn that you are, we lock the account and may delete it.',
   ] },
   { heading: 'Where you can use it', text: [
     `${legal.appName} is not available to people who live in these places: ${blocked.value.join(', ') || 'see the list when you sign up'}. We ask where you live when you join and once a year, and you agree to answer truthfully.`,
@@ -29,6 +29,7 @@ const sections = computed(() => [
     'If you are a coach and an athlete shares information with you, use it only to coach that athlete. Ask only for what you need to plan their training. Do not pass it on, and stop using it when they stop sharing. When we tell you an athlete has deleted something they shared, delete any copies and notes you made of it.',
     'If you write training notes about an athlete, they see every one, can let their other coaches read them and can delete any of them. Keep notes to training, and leave out injuries and health details.',
     'Your coach notebook is for your own planning and ideas. Do not keep notes about an athlete there. Use their training notes, so they can see them.',
+    'If you are a coach, you are responsible for having any consent the law requires before you ask for, write down or use information about an athlete\'s health. That covers notes, messages, feedback and questionnaires.',
     'Training carries a risk of injury. Check with a doctor before you start if you have an injury or a health condition, and stop if something hurts. Nothing here is medical advice.',
   ] },
   { heading: 'What is yours', text: [

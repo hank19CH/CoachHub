@@ -8,6 +8,7 @@ const sections = [
   { heading: 'What we keep', text: [
     'Your account: name, username, email address, photo and bio, and whether you are a coach, an athlete or a follower. Coaches can add qualifications, experience, location and a website.',
     'The US state you live in, or that you live outside the United States, and when you told us. We use it only to check that we can offer you the app. We do not ask for your address or work out where you are from your device. Nobody else sees it in the app. If we turn you away before you have a profile, we keep nothing.',
+    'Whether you are 18 or over, and when you told us. We do not ask for your date of birth. Nobody else sees it in the app.',
     'Your training: plans, sessions, results, personal bests, goals, session notes, training notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. Answers to a coach\'s questionnaire are treated the same way and kept only if you save them. Documents you save under My documents are treated the same way too, and so are training notes you write yourself. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
     'If you are a coach, the notes in your notebook.',
@@ -29,6 +30,7 @@ const sections = [
   ] },
   { heading: 'Services we use', text: [
     'Supabase stores the data and files, Vercel hosts the website, and Stripe takes payments. We never see or keep full card numbers.',
+    'Our database and files are kept in the United States. If you live in another country, such as Australia, your information is sent to and stored in the United States.',
     'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers, documents, training notes and notebooks are not sent.',
   ] },
   { heading: 'On your device', text: [
