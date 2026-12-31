@@ -22,7 +22,7 @@ export type AssignmentStatus = 'pending' | 'completed' | 'skipped'
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced'
 export type PbType = 'weight' | 'reps' | 'time' | 'distance'
 export type MediaType = 'image' | 'video' | 'workout_card'
-export type NotificationType = 'like' | 'comment' | 'follow' | 'workout_assigned' | 'workout_completed' | 'personal_best' | 'access_request' | 'access_answer' | 'questionnaire' | 'questionnaire_answer' | 'system_announcement' | 'message' | 'store_sale' | 'store_purchase' | 'store_seats_full' | 'store_application' | 'store_accepted' | 'store_declined' | 'store_delivered' | 'store_payment_failed' | 'store_cancelled' | 'store_ended' | 'store_refunded'
+export type NotificationType = 'like' | 'comment' | 'follow' | 'workout_assigned' | 'workout_completed' | 'personal_best' | 'access_request' | 'access_answer' | 'questionnaire' | 'questionnaire_answer' | 'shared_deleted' | 'system_announcement' | 'message' | 'store_sale' | 'store_purchase' | 'store_seats_full' | 'store_application' | 'store_accepted' | 'store_declined' | 'store_delivered' | 'store_payment_failed' | 'store_cancelled' | 'store_ended' | 'store_refunded'
 export type AttachmentType = 'image' | 'video'
 
 // Sprint 13 — Pricing & Seat Management enums
