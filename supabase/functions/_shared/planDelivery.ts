@@ -115,7 +115,7 @@ export function exerciseRowsFromSession(workoutId: string, sessionData: unknown)
       workout_id: workoutId,
       name: ex.name,
       description: str(ex.description),
-      order_index: int(ex.order) ?? i,
+      order_index: i, // the order the coach sees; `order` is the Block Modeler's link to Week 1
       sets: str(ex.sets),
       reps: str(ex.reps),
       distance_meters: num(ex.distance_meters),
@@ -132,6 +132,7 @@ export function exerciseRowsFromSession(workoutId: string, sessionData: unknown)
       intensity_prescription: str(ex.intensity_prescription),
       superset_group: supersetGroup(ex.superset_group),
       is_section_header: ex.is_section_header === true,
+      is_lesson: ex.is_lesson === true,
     }))
 }
 

@@ -73,7 +73,7 @@ export const athleteHistoryService = {
           weight_used_kg,
           rpe,
           is_pb,
-          exercise:exercises!exercise_results_exercise_id_fkey(name)
+          exercise:exercises!exercise_results_exercise_id_fkey(name, is_lesson)
         )
       `)
       .eq('athlete_id', athleteId)
@@ -121,6 +121,7 @@ export const athleteHistoryService = {
       let sessionVolume = 0
 
       for (const r of ((c as any).exercise_results || [])) {
+        if (r.exercise?.is_lesson) continue
         const sets = r.sets_completed || 0
         const reps = parseInt(String(r.reps_completed || '0')) || 0
         const weight = r.weight_used_kg || 0

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue'
 import { describePrescription } from '@/utils/setResults'
+import { describeItems } from '@/utils/sessionItems'
 import ExerciseVideo from './ExerciseVideo.vue'
+import LessonCard from './LessonCard.vue'
 import type { Assignment, Exercise } from '@/services/assignments'
 
 const props = defineProps<{
@@ -14,12 +16,11 @@ const emit = defineEmits<{
   'start-workout': []
 }>()
 
-// Section headers ("Warm-up") are stored as exercises but aren't numbered or counted
+// Section headers ("Warm-up") and lessons are stored as exercises but aren't numbered
 const rows = computed(() => {
   let n = 0
-  return (props.assignment?.exercises ?? []).map(exercise => ({ exercise, number: exercise.is_section_header ? null : ++n }))
+  return (props.assignment?.exercises ?? []).map(exercise => ({ exercise, number: exercise.is_section_header || exercise.is_lesson ? null : ++n }))
 })
-const headerCount = computed(() => rows.value.filter(r => r.number === null).length)
 
 function formatExerciseDetails(exercise: Exercise): string {
   return describePrescription(exercise) || 'Details in workout'
@@ -101,7 +102,7 @@ onUnmounted(() => {
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
-                {{ rows.length - headerCount }} exercises
+                {{ describeItems(assignment.exercises) }}
               </span>
             </div>
 
@@ -120,11 +121,12 @@ onUnmounted(() => {
             <!-- Exercises -->
             <div>
               <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">
-                Exercises ({{ rows.length - headerCount }})
+                In this session
               </h3>
               <div class="space-y-4">
                 <template v-for="{ exercise, number } in rows" :key="exercise.id">
-                <h4 v-if="number === null" class="pt-2 text-sm font-bold text-gray-700">{{ exercise.name }}</h4>
+                <LessonCard v-if="exercise.is_lesson" class="bg-summit-50 rounded-lg p-4 border border-summit-200" :lesson="exercise" />
+                <h4 v-else-if="number === null" class="pt-2 text-sm font-bold text-gray-700">{{ exercise.name }}</h4>
                 <div v-else class="bg-gray-50 rounded-lg p-4 border border-gray-200">
                   <div class="flex items-start gap-3">
                     <span class="flex-shrink-0 w-8 h-8 rounded-full bg-summit-600 text-white text-sm font-bold flex items-center justify-center">

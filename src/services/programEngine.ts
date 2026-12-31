@@ -55,6 +55,7 @@ export interface Prescription {
   rpe?: string | number | null
   category?: string | null
   is_section_header?: boolean
+  is_lesson?: boolean
   /** Optional per-exercise rule. Absent → defaultLever() decides. */
   progression?: {
     lever: Lever
@@ -351,6 +352,7 @@ export function refOf(day: number, ex: Prescription): string {
  * Canonical Week 1 + shape → full block.
  * `existing` = weeks already saved (keyed by week number). Pinned exercises in
  * those weeks are carried through untouched — the coach's hand edits always win.
+ * Lessons belong to one week: Week 1's are not repeated, and each later week keeps its own.
  */
 export function generateBlock(
   canonical: Session[],
@@ -362,12 +364,14 @@ export function generateBlock(
     const prior = existing[t.week] ?? []
     const sessions = canonical.map(s => {
       const priorSession = prior.find(p => p.day_of_week === s.day_of_week && p.session_name === s.session_name)
-      const exercises = s.exercises.map(base => {
+      const exercises = s.exercises.filter(e => !e.is_lesson).map(base => {
         const ref = refOf(s.day_of_week, base)
-        const pinned = priorSession?.exercises.find(e => e.pinned && refOf(s.day_of_week, e) === ref)
+        const pinned = priorSession?.exercises.find(e => e.pinned && !e.is_lesson && refOf(s.day_of_week, e) === ref)
         if (pinned) return pinned
         return { ...applyLever(base, t), canonical_ref: ref }
       })
+      const own = t.week === 1 ? s : priorSession
+      own?.exercises.forEach((e, i) => { if (e.is_lesson) exercises.splice(i, 0, e) })
       return { ...s, exercises }
     })
     return { target: t, sessions, totals: weekTotals(sessions) }
@@ -380,7 +384,7 @@ export function weekTotals(sessions: Session[]): WeekTotals {
   const tot: WeekTotals = { sets: 0, loadedReps: 0, relativeLoad: 0, meters: 0, contacts: 0, avgIntensity: null }
   let iSum = 0, iN = 0
   for (const s of sessions) for (const ex of s.exercises) {
-    if (ex.is_section_header) continue
+    if (ex.is_section_header || ex.is_lesson) continue
     const sets = parseRange(ex.sets)?.max ?? 1
     const reps = parseRange(ex.reps)?.max ?? 1
     const pct = intensityOf(ex)

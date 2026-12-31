@@ -103,13 +103,11 @@ Already there: `athlete_assessments` table (live, unused), `personal_bests.sourc
 **Goal:** a coach teaches as well as programs. Videos and lessons sit inside the training, and the coach can see who has done them. Works for any coach, sport or philosophy.
 
 Requested by Henry 2026-12-30:
-- [ ] **Coach videos on exercises:** the athlete can play the coach's video from the exercise in their session
-- [ ] **Video or lesson as a session item:** the coach adds it to a session, the athlete ticks it off, the coach sees that it is done
+- [x] **Coach videos on exercises** (PR 11): the athlete can play the coach's video from the exercise in their session
+- [x] **Video or lesson as a session item** (built 2026-12-31): the coach adds a video link, text or both to a session, the athlete ticks it off, and the coach sees which were ticked and which weren't. A session can be lessons only, so this also covers a welcome video. Stored in `exercises` with `is_lesson`; a lesson belongs to its own week, so the Block Modeler doesn't repeat it.
 - [ ] **Educational content for a week or day:** a lesson module that accompanies a plan week or a single day
 - [ ] **Coach welcome and onboarding videos:** shown to an athlete when they join a coach (separate from the app's own onboarding in Sprint 14.5)
 - [ ] **Possible paid upgrade:** the educational module as an upsell on the coach subscription; the basic subscription keeps building and sending programs, athlete completion, feedback and results
-
-Already there: `exercises.video_url`, and coaches can save a video link in the workout builder and exercise library. Gaps: `planPublish.ts` does not copy the link when a week is published, and no athlete screen shows it.
 
 Proposals (Claude, 2026-12-30; not approved):
 - **Order:** video links on exercises and the tick-off item first; decide the rest after use by Henry and the first coaches

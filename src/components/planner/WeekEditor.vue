@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describeItems } from '@/utils/sessionItems'
 import { parseIsoDate, sessionDate, today } from '@/utils/dates'
 import { computed, watch, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -142,7 +143,7 @@ const days = computed(() => {
         type: s.workout?.session_type || 'mixed',
         rpe: s.workout?.target_rpe || null,
         isLibrary: !!s.workout_id, // has a linked workout = promoted to library
-        exerciseCount: Array.isArray(s.session_data) ? (s.session_data as any[]).length : 0,
+        contents: Array.isArray(s.session_data) && s.session_data.length ? describeItems(s.session_data as any[]) : '',
         // Sprint 14: coach hand-edits inside a generated week survive regeneration
         pinnedCount: Array.isArray(s.session_data) ? (s.session_data as any[]).filter(e => e?.pinned).length : 0,
       }))
@@ -310,7 +311,7 @@ function getSessionTypeStyle(type: string) {
                 />
                 <span v-else class="truncate">{{ session.name }}</span>
                 <span v-if="session.pinnedCount" class="ml-auto shrink-0 px-1.5 rounded-full bg-amber-100 text-amber-800 text-[10px]" :title="`${session.pinnedCount} pinned edit(s) — kept when the block is regenerated`">Pinned</span>
-                <span v-if="session.exerciseCount > 0 && !session.isLibrary" :class="['text-[10px] opacity-60', session.pinnedCount ? '' : 'ml-auto']">{{ session.exerciseCount }} ex</span>
+                <span v-if="session.contents && !session.isLibrary" :class="['text-[10px] opacity-60', session.pinnedCount ? '' : 'ml-auto']">{{ session.contents }}</span>
               </div>
             </div>
           </div>
@@ -380,8 +381,8 @@ function getSessionTypeStyle(type: string) {
             </div>
 
             <!-- Exercise count badge -->
-            <div v-if="session.exerciseCount > 0 && !session.isLibrary" class="text-[8px] opacity-60 mt-0.5">
-              {{ session.exerciseCount }} exercises
+            <div v-if="session.contents && !session.isLibrary" class="text-[8px] opacity-60 mt-0.5">
+              {{ session.contents }}
             </div>
             <span
               v-if="session.pinnedCount"

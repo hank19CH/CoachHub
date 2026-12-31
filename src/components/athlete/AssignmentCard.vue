@@ -2,6 +2,7 @@
 import { describePrescription } from '@/utils/setResults'
 import type { Assignment, Exercise } from '@/services/assignments'
 import { computed } from 'vue'
+import { describeItems } from '@/utils/sessionItems'
 import MoveSession from '@/components/athlete/MoveSession.vue'
 
 const props = defineProps<{
@@ -41,6 +42,7 @@ const hasMoreExercises = computed(() => {
 })
 
 function formatExerciseDetails(exercise: Exercise): string {
+  if (exercise.is_lesson) return 'Lesson'
   return describePrescription(exercise) || 'Details in workout'
 }
 </script>
@@ -107,7 +109,7 @@ function formatExerciseDetails(exercise: Exercise): string {
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
-        {{ exerciseCount }} exercises
+        {{ describeItems(exercises) }}
       </span>
     </div>
 
@@ -120,7 +122,7 @@ function formatExerciseDetails(exercise: Exercise): string {
 
     <!-- Exercise Preview -->
     <div v-if="exercisePreview.length > 0" class="space-y-2 mb-4">
-      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Exercise Preview</p>
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">In this session</p>
       <div
         v-for="(exercise, index) in exercisePreview"
         :key="exercise.id"
@@ -135,7 +137,7 @@ function formatExerciseDetails(exercise: Exercise): string {
         </div>
       </div>
       <p v-if="hasMoreExercises" class="text-xs text-gray-500 italic">
-        + {{ exerciseCount - 3 }} more exercises
+        + {{ exerciseCount - 3 }} more
       </p>
     </div>
 

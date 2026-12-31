@@ -10,6 +10,9 @@ import { exerciseLibraryService } from '@/services/exerciseLibrary'
 import { planSessionsService } from '@/services/planSessions'
 import { normalizeVideoUrl } from '@/utils/video'
 import { supersetGroup, supersetLetter } from '../../../supabase/functions/_shared/planDelivery'
+import { describeItems, isExercise } from '@/utils/sessionItems'
+import LessonCard from '@/components/athlete/LessonCard.vue'
+import LessonEditor, { type LessonInput } from '@/components/coach/LessonEditor.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import Toast from '@/components/ui/Toast.vue'
 import ExerciseLibrary from '@/components/planner/ExerciseLibrary.vue'
@@ -75,7 +78,7 @@ function showToast(message: string, type: 'success' | 'error' = 'success') {
 const estimatedLoad = computed(() => {
   let totalLoad = 0
   for (const ex of exercises.value) {
-    if ((ex as any).is_section_header) continue
+    if (!isExercise(ex)) continue
     const sets = parseInt(String(ex.sets || '0')) || 0
     const reps = parseInt(String(ex.reps || '0')) || 0
     const weight = ex.weight_kg || 0
@@ -252,6 +255,7 @@ async function loadSessionData() {
       video_url: se.video_url ?? null,
       intensity_prescription: se.intensity_prescription ?? null,
       is_section_header: se.is_section_header || false,
+      is_lesson: se.is_lesson || false,
       tempo: se.tempo ?? null,
       superset_group: se.superset_group ?? null,
       category: se.category ?? null,
@@ -300,7 +304,8 @@ function exercisesToSessionData(): SessionExercise[] {
         if (src[k] !== undefined) (row as any)[k] = src[k]
       }
     }
-    if (sessionIsGenerated.value && (!src || !samePrescription(row, src))) (row as any).pinned = true
+    // Lessons aren't generated, so there is nothing to protect them from
+    if (sessionIsGenerated.value && !ex.is_lesson && (!src || !samePrescription(row, src))) (row as any).pinned = true
     return row
   })
 }
@@ -328,6 +333,7 @@ function toSessionRow(ex: Exercise, i: number, src?: Record<string, any>): Sessi
     intensity_prescription: (ex as any).intensity_prescription ?? undefined,
     superset_group: (ex as any).superset_group ?? undefined,
     is_section_header: (ex as any).is_section_header || undefined,
+    is_lesson: ex.is_lesson || undefined,
   }
 }
 
@@ -777,7 +783,7 @@ async function handleDeleteExercise() {
       await saveSessionData()
       showDeleteConfirm.value = false
       exerciseToDeleteId.value = null
-      showToast('Exercise deleted')
+      showToast('Deleted')
     } else {
       const { error } = await supabase
         .from('exercises')
@@ -788,11 +794,11 @@ async function handleDeleteExercise() {
       showDeleteConfirm.value = false
       exerciseToDeleteId.value = null
       await loadExercises()
-      showToast('Exercise deleted')
+      showToast('Deleted')
     }
   } catch (e) {
     console.error('Error deleting exercise:', e)
-    showToast('Failed to delete exercise', 'error')
+    showToast('It was not deleted. Try again.', 'error')
   } finally {
     deletingExercise.value = false
   }
@@ -894,11 +900,87 @@ async function addSectionHeader() {
   }
 }
 
-/** Get exercise number skipping section headers */
+// Videos and lessons the athlete ticks off
+const showLessonEditor = ref(false)
+const editingLesson = ref<Exercise | null>(null)
+
+function openLessonEditor(lesson: Exercise | null = null) {
+  editingLesson.value = lesson
+  errorMessage.value = ''
+  showLessonEditor.value = true
+}
+
+async function saveLesson({ place, ...fields }: LessonInput) {
+  saving.value = true
+  errorMessage.value = ''
+  const before = exercises.value
+  try {
+    const editing = editingLesson.value
+    const orders = before.map(e => e.order_index)
+    if (isSessionMode.value) {
+      const lesson = editing
+        ? { ...editing, ...fields }
+        : { ...fields, id: `lesson-${Date.now()}`, is_lesson: true, order_index: Math.max(-1, ...orders) + 1 } as Exercise
+      exercises.value = editing
+        ? before.map(e => (e.id === editing.id ? lesson : e))
+        : place === 'start' ? [lesson, ...before] : [...before, lesson]
+      await saveSessionData()
+    } else {
+      const table = supabase.from('exercises') as any
+      const { error } = await (editing
+        ? table.update(fields).eq('id', editing.id)
+        : table.insert({
+            ...fields,
+            workout_id: workoutId.value,
+            is_lesson: true,
+            order_index: place === 'start' ? Math.min(0, ...orders) - 1 : Math.max(-1, ...orders) + 1,
+          }))
+      if (error) throw error
+      await loadExercises()
+    }
+    showLessonEditor.value = false
+    showToast(editing ? 'Lesson saved' : 'Lesson added')
+  } catch (e) {
+    console.error('Error saving lesson:', e)
+    exercises.value = before
+    errorMessage.value = 'The lesson was not saved. Check your connection and try again.'
+  } finally {
+    saving.value = false
+  }
+}
+
+/** Move a lesson one place up or down the session */
+async function moveLesson(index: number, by: -1 | 1) {
+  const before = exercises.value
+  const moved = [...before]
+  moved.splice(index + by, 0, ...moved.splice(index, 1))
+  exercises.value = moved
+  saving.value = true
+  try {
+    if (isSessionMode.value) {
+      await saveSessionData()
+    } else {
+      const results = await Promise.all(moved.flatMap((e, i) => e.order_index === i ? []
+        : [(supabase.from('exercises') as any).update({ order_index: i }).eq('id', e.id)]))
+      const failed = results.find(r => r.error)
+      if (failed) throw failed.error
+      exercises.value = moved.map((e, i) => ({ ...e, order_index: i }))
+    }
+  } catch (e) {
+    console.error('Error moving lesson:', e)
+    showToast('The lesson was not moved. Try again.', 'error')
+    if (isSessionMode.value) exercises.value = before
+    else await loadExercises()
+  } finally {
+    saving.value = false
+  }
+}
+
+/** Get exercise number skipping section headers and lessons */
 function getExerciseNumber(index: number): number {
   let num = 0
   for (let i = 0; i <= index; i++) {
-    if (!(exercises.value[i] as any).is_section_header) num++
+    if (isExercise(exercises.value[i]!)) num++
   }
   return num
 }
@@ -906,10 +988,8 @@ function getExerciseNumber(index: number): number {
 // Preview modal
 const showPreview = ref(false)
 
-// Exercise count excluding section headers
-const exerciseCount = computed(() =>
-  exercises.value.filter(ex => !(ex as any).is_section_header).length
-)
+// What the athlete works through: exercises and lessons
+const itemCount = computed(() => exercises.value.filter(ex => !(ex as any).is_section_header).length)
 </script>
 
 <template>
@@ -934,7 +1014,7 @@ const exerciseCount = computed(() =>
             class="w-full -ml-2 px-2 py-0.5 rounded-lg border border-transparent hover:border-gray-300 focus:border-summit-500 focus:outline-none font-display text-lg font-bold text-gray-900 truncate"
             @change="saveTitle"
           />
-          <p class="text-sm text-gray-500">{{ exerciseCount }} exercise{{ exerciseCount !== 1 ? 's' : '' }}</p>
+          <p class="text-sm text-gray-500">{{ describeItems(exercises) }}</p>
         </div>
         <!-- Preview button -->
         <button
@@ -1079,6 +1159,9 @@ const exerciseCount = computed(() =>
         >
           Add First Exercise
         </button>
+        <button class="block mx-auto mt-3 min-h-[44px] px-3 text-sm font-semibold text-summit-700" @click="openLessonEditor()">
+          Add a video or lesson
+        </button>
       </div>
 
       <!-- Exercises list -->
@@ -1103,6 +1186,21 @@ const exerciseCount = computed(() =>
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
+          </div>
+
+          <!-- Video or lesson -->
+          <div v-else-if="exercise.is_lesson" class="card p-4 border-l-4 border-l-summit-600">
+            <p class="text-sm font-semibold text-summit-700">Lesson</p>
+            <h3 class="font-semibold text-gray-900 break-words">{{ exercise.name }}</h3>
+            <p class="mt-1 text-sm text-gray-600 line-clamp-2 break-words">
+              {{ [exercise.video_url && 'Video', exercise.description].filter(Boolean).join(' · ') }}
+            </p>
+            <div class="mt-2 -ml-2 flex flex-wrap text-sm font-semibold text-gray-700">
+              <button class="min-h-[44px] px-2 hover:text-summit-700" @click="openLessonEditor(exercise)">Edit</button>
+              <button class="min-h-[44px] px-2 hover:text-summit-700 disabled:opacity-40" :disabled="index === 0 || saving" @click="moveLesson(index, -1)">Move up</button>
+              <button class="min-h-[44px] px-2 hover:text-summit-700 disabled:opacity-40" :disabled="index === exercises.length - 1 || saving" @click="moveLesson(index, 1)">Move down</button>
+              <button class="min-h-[44px] px-2 text-red-700" @click="confirmDeleteExercise(exercise.id)">Delete</button>
+            </div>
           </div>
 
           <!-- Regular Exercise Card -->
@@ -1249,6 +1347,12 @@ const exerciseCount = computed(() =>
             Section
           </button>
         </div>
+        <button
+          class="w-full min-h-[44px] p-3 border-2 border-dashed border-summit-300 rounded-xl hover:border-summit-500 hover:bg-summit-50 transition-colors text-summit-700 font-medium"
+          @click="openLessonEditor()"
+        >
+          Add a video or lesson
+        </button>
       </div>
     </div><!-- /left panel -->
 
@@ -1374,11 +1478,20 @@ const exerciseCount = computed(() =>
     </div>
     </div><!-- /content flex container -->
 
+    <LessonEditor
+      v-if="showLessonEditor"
+      :lesson="editingLesson"
+      :saving="saving"
+      :error="errorMessage"
+      @save="saveLesson"
+      @cancel="showLessonEditor = false; errorMessage = ''"
+    />
+
     <!-- Delete Confirm Dialog -->
     <ConfirmDialog
       :open="showDeleteConfirm"
-      title="Delete Exercise?"
-      message="Are you sure you want to delete this exercise? This cannot be undone."
+      title="Delete this?"
+      message="It will be removed from the session. This cannot be undone."
       confirm-text="Delete"
       :loading="deletingExercise"
       @confirm="handleDeleteExercise"
@@ -1717,7 +1830,7 @@ const exerciseCount = computed(() =>
               <div class="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
                 <div class="h-full bg-valencia-500 rounded-full" style="width: 0%"></div>
               </div>
-              <span>0 / {{ exerciseCount }}</span>
+              <span>0 / {{ itemCount }}</span>
             </div>
           </div>
 
@@ -1737,6 +1850,7 @@ const exerciseCount = computed(() =>
                   <div class="flex-1 h-px bg-gray-300"></div>
                 </div>
               </div>
+              <LessonCard v-else-if="exercise.is_lesson" class="bg-white rounded-xl border border-summit-200 p-3" :lesson="exercise" />
               <!-- Exercise card -->
               <div v-else class="bg-white rounded-xl border border-gray-200 p-3">
                 <div class="flex items-start gap-3">

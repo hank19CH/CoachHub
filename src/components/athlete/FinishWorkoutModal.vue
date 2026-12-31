@@ -2,7 +2,7 @@
 /** Last step of a session: how hard it was and a note for the coach. Both optional, nothing prefilled. */
 import ScaleTaps from '@/components/athlete/ScaleTaps.vue'
 
-defineProps<{ openCount: number; saving: boolean }>()
+defineProps<{ openCount: number; saving: boolean; /** Nothing to rate when the session was only lessons */ askEffort: boolean }>()
 const emit = defineEmits<{ finish: []; cancel: [] }>()
 const effort = defineModel<number | null>('effort', { required: true })
 const note = defineModel<string>('note', { required: true })
@@ -19,14 +19,14 @@ const note = defineModel<string>('note', { required: true })
     >
       <h2 id="finish-title" class="text-xl font-bold text-gray-900">Finish workout</h2>
       <p v-if="openCount" class="mt-1 text-sm text-gray-700">
-        {{ openCount }} {{ openCount === 1 ? 'exercise is' : 'exercises are' }} not logged and will be left out.
+        {{ openCount }} {{ openCount === 1 ? 'item is' : 'items are' }} not done and will be left out.
       </p>
 
-      <ScaleTaps v-model="effort" class="mt-5" label="How hard was the whole session?" :max="10" low="Very easy" high="All out" />
+      <ScaleTaps v-if="askEffort" v-model="effort" class="mt-5" label="How hard was the whole session?" :max="10" low="Very easy" high="All out" />
 
       <label for="finish-note" class="label mt-5">Note for your coach</label>
       <textarea id="finish-note" v-model="note" rows="3" maxlength="1000" class="input resize-none" placeholder="How it felt, any pain, anything you changed"></textarea>
-      <p class="helper-text">Both are optional.</p>
+      <p class="helper-text">Optional.</p>
 
       <div class="mt-5 flex gap-3">
         <button type="button" class="btn-secondary flex-1" :disabled="saving" @click="emit('cancel')">Go back</button>

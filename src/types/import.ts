@@ -48,6 +48,7 @@ export interface SessionExercise {
   intensity_prescription?: string // free text: "70-80%", "zone 2", "race pace"
   superset_group?: string
   is_section_header?: boolean
+  is_lesson?: boolean             // a video or lesson to tick off: name, video_url, description
 }
 
 export interface ImportBlock {

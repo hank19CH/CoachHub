@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { copyExercises } from '@/utils/sessionItems'
 import type { Database } from '@/types/database'
 
 type Workout = Database['public']['Tables']['workouts']['Row']
@@ -38,23 +39,7 @@ export const workoutsService = {
       .from('workouts')
       .select(`
         *,
-        exercises (
-          id,
-          name,
-          description,
-          order_index,
-          sets,
-          reps,
-          weight_kg,
-          duration_seconds,
-          distance_meters,
-          rpe,
-          intensity_percent,
-          target_time_seconds,
-          rest_seconds,
-          notes,
-          video_url
-        )
+        exercises (*)
       `)
       .eq('id', workoutId)
 
@@ -197,23 +182,7 @@ export const workoutsService = {
 
     // Copy exercises
     if (original.exercises.length > 0) {
-      const newExercises = original.exercises.map((ex) => ({
-        workout_id: newWorkout.id,
-        name: ex.name,
-        description: ex.description,
-        order_index: ex.order_index,
-        sets: ex.sets,
-        reps: ex.reps,
-        weight_kg: ex.weight_kg,
-        duration_seconds: ex.duration_seconds,
-        distance_meters: ex.distance_meters,
-        rpe: ex.rpe,
-        intensity_percent: ex.intensity_percent,
-        target_time_seconds: ex.target_time_seconds,
-        rest_seconds: ex.rest_seconds,
-        notes: ex.notes,
-        video_url: ex.video_url,
-      }))
+      const newExercises = copyExercises(original.exercises, newWorkout.id)
 
       const { error: exerciseError } = await (supabase
         .from('exercises') as any)

@@ -7,6 +7,7 @@ import { assignmentsService } from '@/services/assignments'
 import type { Assignment, Exercise, ExerciseResultData } from '@/services/assignments'
 import { blankRows, leadingInt, logMode, summarize } from '@/utils/setResults'
 import { clearDraft, loadDraft, saveDraft, type ExerciseDraft, type WorkoutDraft } from '@/utils/workoutDraft'
+import LessonCard from '@/components/athlete/LessonCard.vue'
 import ExerciseLogger from '@/components/athlete/ExerciseLogger.vue'
 import RestTimer from '@/components/athlete/RestTimer.vue'
 import WorkoutCompleteModal from '@/components/athlete/WorkoutCompleteModal.vue'
@@ -56,7 +57,7 @@ const allExercises = computed<Exercise[]>(() => {
   return assignment.value?.exercises || []
 })
 
-// Trackable exercises = everything except section headers
+// Everything the athlete works through: exercises to log and lessons to tick off, not section headers
 const exercises = computed<Exercise[]>(() => {
   return allExercises.value.filter(ex => !ex.is_section_header)
 })
@@ -82,6 +83,8 @@ const entries = computed<(ExerciseDraft | null)[]>(() =>
 )
 const currentEntry = computed(() => entries.value[currentExerciseIndex.value] ?? null)
 const totalLogged = computed(() => entries.value.filter(e => e?.status === 'logged').length)
+const lessonsDone = computed(() => exercises.value.filter((ex, i) => ex.is_lesson && entries.value[i]?.status === 'logged').length)
+const hasExercises = computed(() => exercises.value.some(ex => !ex.is_lesson))
 const totalOpen = computed(() => entries.value.filter(e => e?.status === 'open').length)
 
 const progress = computed(() => {
@@ -195,7 +198,7 @@ function endRest() {
 
 function requestFinish() {
   if (totalLogged.value === 0) {
-    showToast('Log at least one exercise before finishing.', 'error')
+    showToast('Log or tick off at least one item before finishing.', 'error')
   } else {
     showFinish.value = true
   }
@@ -211,7 +214,14 @@ const note = computed({
   set: v => { if (draft.value) { draft.value.note = v; persist() } },
 })
 
+/** A ticked lesson is a result with no numbers in it */
+const NOTHING_LOGGED: Omit<ExerciseResultData, 'exercise_id'> = {
+  sets_completed: null, reps_completed: null, weight_used_kg: null, duration_seconds: null,
+  distance_meters: null, rpe: null, is_pb: false, notes: null, set_results: [],
+}
+
 function toResult(ex: Exercise, e: ExerciseDraft): ExerciseResultData {
+  if (ex.is_lesson) return { ...NOTHING_LOGGED, exercise_id: ex.id }
   const mode = logMode(ex)
   const best = summarize(e.rows)
   const reps = [...new Set(e.rows.map(r => r.reps).filter(Boolean))].join(', ')
@@ -267,9 +277,10 @@ async function finishWorkout() {
 
 // Share-related computed
 const shareExercises = computed<ShareExercise[]>(() =>
-  loggedResults.value.map(result => {
+  loggedResults.value.flatMap(result => {
     const ex = exercises.value.find(e => e.id === result.exercise_id)!
-    return {
+    if (ex.is_lesson) return [] // the coach's content stays between coach and athlete
+    return [{
       id: ex.id,
       name: ex.name,
       sets: ex.sets,
@@ -283,7 +294,7 @@ const shareExercises = computed<ShareExercise[]>(() =>
       actual_duration_seconds: result.duration_seconds,
       actual_distance_meters: result.distance_meters,
       isPb: pbIds.value.includes(ex.id),
-    }
+    }]
   })
 )
 
@@ -332,7 +343,7 @@ function handleModalClose() {
           <div class="text-center flex-1 min-w-0 px-4">
             <h1 class="font-semibold text-lg truncate">{{ assignment?.workout?.name || 'Workout' }}</h1>
             <p v-if="exercises.length" class="text-sm text-gray-500">
-              Exercise {{ currentExerciseIndex + 1 }} of {{ exercises.length }}
+              {{ currentExercise?.is_lesson ? 'Lesson' : 'Exercise' }}, {{ currentExerciseIndex + 1 }} of {{ exercises.length }}
             </p>
           </div>
 
@@ -355,7 +366,7 @@ function handleModalClose() {
           <button
             v-for="(ex, i) in exercises"
             :key="ex.id"
-            :aria-label="`Exercise ${i + 1}: ${ex.name}`"
+            :aria-label="`${ex.is_lesson ? 'Lesson' : 'Exercise'} ${i + 1}: ${ex.name}`"
             @click="goTo(i)"
             class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium transition-colors flex-shrink-0"
             :class="[
@@ -404,8 +415,15 @@ function handleModalClose() {
       </div>
 
       <!-- Current exercise logger -->
+      <LessonCard
+        v-if="currentExercise?.is_lesson"
+        :key="`lesson-${currentExercise.id}`"
+        class="bg-white rounded-xl shadow-sm p-4 sm:p-6"
+        :lesson="currentExercise"
+        :done="currentEntry?.status === 'logged'"
+      />
       <ExerciseLogger
-        v-if="currentExercise && currentEntry"
+        v-else-if="currentExercise && currentEntry"
         :key="currentExercise.id"
         :exercise="currentExercise"
         :draft="currentEntry"
@@ -416,7 +434,7 @@ function handleModalClose() {
       <!-- Navigation buttons -->
       <div v-if="currentEntry" class="mt-6 space-y-3">
         <button class="btn-primary w-full py-3" :disabled="isSubmitting" @click="settle('logged')">
-          {{ isSubmitting ? 'Saving...' : isLastExercise ? 'Log and finish' : 'Log and next' }}
+          {{ isSubmitting ? 'Saving...' : `${currentExercise?.is_lesson ? 'Mark as done' : 'Log'} and ${isLastExercise ? 'finish' : 'next'}` }}
         </button>
         <div class="flex gap-3">
           <button
@@ -439,7 +457,7 @@ function handleModalClose() {
           Finish workout now
         </button>
         <p class="text-center text-sm text-gray-600">
-          {{ totalLogged }} of {{ exercises.length }} logged. Progress is kept on this phone until you finish.
+          {{ totalLogged }} of {{ exercises.length }} done. Progress is kept on this phone until you finish.
         </p>
       </div>
     </div>
@@ -457,7 +475,8 @@ function handleModalClose() {
       v-if="showCompleteModal"
       :workout-name="assignment?.workout?.name || 'Workout'"
       :duration-minutes="elapsedMinutes"
-      :exercises-completed="totalLogged"
+      :exercises-completed="totalLogged - lessonsDone"
+      :lessons-completed="lessonsDone"
       :has-pbs="pbIds.length > 0"
       @close="handleModalClose"
       @share="handleShare"
@@ -469,7 +488,7 @@ function handleModalClose() {
       :completion-id="completionId"
       :workout-name="assignment?.workout?.name || 'Workout'"
       :duration="elapsedMinutes ?? 0"
-      :exercises-completed="totalLogged"
+      :exercises-completed="totalLogged - lessonsDone"
       :pb-count="pbIds.length"
       :exercises="shareExercises"
       @close="showShareModal = false"
@@ -482,6 +501,7 @@ function handleModalClose() {
       v-model:effort="effort"
       v-model:note="note"
       :open-count="totalOpen"
+      :ask-effort="hasExercises"
       :saving="isSubmitting"
       @finish="finishWorkout"
       @cancel="showFinish = false"

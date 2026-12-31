@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
+import { countItems } from '@/utils/sessionItems'
 import CompletionResults from './CompletionResults.vue'
 import FeedbackModal from './FeedbackModal.vue'
 
@@ -29,9 +30,8 @@ const relativeTime = computed(() => {
   })
 })
 
-const exerciseCount = computed(() => {
-  return props.completion.exercise_results?.length || 0
-})
+const logged = computed(() => countItems((props.completion.exercise_results ?? []).map((r: any) => r.exercise ?? {})))
+const lessons = computed<any[]>(() => props.completion.assignment?.workout?.lessons ?? [])
 
 const pbCount = computed(() => {
   return props.completion.exercise_results?.filter((e: any) => e.is_pb).length || 0
@@ -69,7 +69,11 @@ function handleFeedbackAdded() {
       </div>
       <div class="flex flex-col">
         <span class="text-xs text-gray-500 uppercase">Exercises</span>
-        <span class="text-sm font-semibold text-gray-900">{{ exerciseCount }}</span>
+        <span class="text-sm font-semibold text-gray-900">{{ logged.exercises }}</span>
+      </div>
+      <div v-if="lessons.length" class="flex flex-col">
+        <span class="text-xs text-gray-500 uppercase">Lessons</span>
+        <span class="text-sm font-semibold text-gray-900">{{ logged.lessons }} of {{ lessons.length }} ticked</span>
       </div>
       <div v-if="pbCount > 0" class="flex flex-col">
         <span class="text-xs text-gray-500 uppercase">PRs</span>
@@ -82,7 +86,7 @@ function handleFeedbackAdded() {
     </div>
 
     <!-- Logged results -->
-    <div v-if="exerciseCount > 0">
+    <div v-if="completion.exercise_results?.length">
       <button
         class="text-sm font-semibold text-summit-600"
         :aria-expanded="showResults"
@@ -90,7 +94,7 @@ function handleFeedbackAdded() {
       >
         {{ showResults ? 'Hide results' : 'Show results' }}
       </button>
-      <CompletionResults v-if="showResults" class="mt-2" :results="completion.exercise_results" :load-modifier="completion.assignment?.load_modifier" />
+      <CompletionResults v-if="showResults" class="mt-2" :results="completion.exercise_results" :load-modifier="completion.assignment?.load_modifier" :lessons="lessons" />
     </div>
     <p v-if="completion.session_feedback?.notes" class="text-sm text-gray-700 break-words">
       <span class="font-semibold">Athlete's note:</span> {{ completion.session_feedback.notes }}

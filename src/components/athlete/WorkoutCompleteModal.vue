@@ -3,6 +3,7 @@ defineProps<{
   workoutName: string
   durationMinutes: number | null
   exercisesCompleted: number
+  lessonsCompleted: number
   hasPbs: boolean
 }>()
 
@@ -36,9 +37,13 @@ const emit = defineEmits<{
           <span class="text-gray-600">Duration</span>
           <span class="font-semibold text-gray-900">{{ durationMinutes }} minutes</span>
         </div>
-        <div class="flex justify-between">
+        <div v-if="exercisesCompleted" class="flex justify-between">
           <span class="text-gray-600">Exercises</span>
           <span class="font-semibold text-gray-900">{{ exercisesCompleted }}</span>
+        </div>
+        <div v-if="lessonsCompleted" class="flex justify-between">
+          <span class="text-gray-600">Lessons</span>
+          <span class="font-semibold text-gray-900">{{ lessonsCompleted }}</span>
         </div>
       </div>
 
@@ -56,6 +61,7 @@ const emit = defineEmits<{
       <!-- Actions -->
       <div class="space-y-3">
         <button
+          v-if="exercisesCompleted"
           @click="emit('share')"
           class="w-full py-3 px-6 bg-summit-600 text-white rounded-lg hover:bg-summit-700 font-medium flex items-center justify-center gap-2"
         >

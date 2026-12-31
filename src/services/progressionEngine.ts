@@ -538,7 +538,7 @@ export async function loadBlockProgressionMatrix(
     if (!workout?.exercises) continue
     const exList = Array.isArray(workout.exercises) ? workout.exercises : []
     for (const ex of exList) {
-      if (ex.is_section_header) continue
+      if (ex.is_section_header || ex.is_lesson) continue
       canonicalExercises.push({
         name: ex.name,
         sets: String(ex.sets ?? ''),
@@ -582,7 +582,7 @@ async function loadFromPlanSessions(blockId: string, block: any): Promise<Exerci
     const sessionData = session.session_data
     if (!sessionData?.exercises) continue
     for (const ex of sessionData.exercises) {
-      if (ex.is_section_header) continue
+      if (ex.is_section_header || ex.is_lesson) continue
       canonicalExercises.push({
         name: ex.name || ex.raw_name || 'Unknown',
         sets: String(ex.sets ?? ''),
