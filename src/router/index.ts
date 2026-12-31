@@ -56,6 +56,12 @@ const router = createRouter({
       meta: { requiresAuth: true, bare: true, title: 'Get started' }
     },
     {
+      path: '/where-you-live',
+      name: 'where-you-live',
+      component: () => import('@/views/EligibilityView.vue'),
+      meta: { requiresAuth: true, plain: true, title: 'Where you live' }
+    },
+    {
       path: '/invite/:code',
       name: 'invite-acceptance',
       component: () => import('@/views/InviteAcceptanceView.vue'),
@@ -459,9 +465,16 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
+  // Ask where they live before anything else. Terms, privacy and password reset stay open; an invite
+  // can't be read until they have answered, so it comes after.
+  if (authStore.notEligible && to.name !== 'where-you-live' && (!to.meta.public || to.name === 'invite-acceptance')) {
+    next({ name: 'where-you-live', query: { redirect: to.fullPath } })
+    return
+  }
+
   // Signed in but no profile yet, or a coach/athlete mid-onboarding → finish onboarding first.
   // Public pages stay reachable, such as an invite link that shows who invited them.
-  if (isAuthenticated && authStore.needsOnboarding && to.name !== 'onboarding' && !to.meta.public) {
+  if (isAuthenticated && authStore.needsOnboarding && to.name !== 'onboarding' && to.name !== 'where-you-live' && !to.meta.public) {
     next({ name: 'onboarding' })
     return
   }

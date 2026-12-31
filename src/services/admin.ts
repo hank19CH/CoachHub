@@ -28,6 +28,9 @@ export interface Overview {
   recent: AdminAction[]
 }
 export const getOverview = () => rpc<Overview>('admin_overview')
+/** Accounts locked because of where the person lives. Their data stays until the account is deleted. */
+export interface LockedAccount { id: string; username: string; display_name: string; since: string }
+export const listLocked = () => rpc<LockedAccount[]>('admin_locked_accounts')
 
 // ─── Reports: one entry per reported thing ──────────────────────────
 export interface ReportItem {

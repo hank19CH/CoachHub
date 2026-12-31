@@ -53,8 +53,9 @@ Deno.serve(async (req) => {
 
     const stripe = new Stripe(STRIPE_SECRET_KEY)
 
-    // Get customer ID from coach_profiles
-    const { data: coachProfile } = await supabaseClient
+    // Read as the server: a coach whose account is locked (20270114) must still be able to cancel
+    const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+    const { data: coachProfile } = await admin
       .from('coach_profiles')
       .select('stripe_customer_id')
       .eq('id', user.id)
