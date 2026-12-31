@@ -7,7 +7,7 @@ const contact = legal.contactEmail ? `Write to ${legal.contactEmail}.` : 'Contac
 const sections = [
   { heading: 'What we keep', text: [
     'Your account: name, username, email address, photo and bio, and whether you are a coach, an athlete or a follower. Coaches can add qualifications, experience, location and a website.',
-    'Your training: plans, sessions, results, personal bests, goals, session notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. The Health information page, linked from the check-in, has the details.',
+    'Your training: plans, sessions, results, personal bests, goals, session notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },

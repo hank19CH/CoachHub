@@ -43,6 +43,7 @@ defineProps<{ wide?: boolean }>()
       <p class="text-white/80 text-sm space-x-4">
         <router-link to="/terms" class="hover:underline">Terms</router-link>
         <router-link to="/privacy" class="hover:underline">Privacy</router-link>
+        <router-link to="/privacy/health" class="hover:underline">Health information</router-link>
       </p>
     </div>
   </div>

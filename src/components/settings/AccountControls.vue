@@ -76,6 +76,7 @@ async function confirmDelete() {
       <h2 class="font-semibold text-gray-900 mb-2">Terms, privacy and your data</h2>
       <router-link to="/terms" class="block p-3 rounded-xl hover:bg-gray-50">Terms of service</router-link>
       <router-link to="/privacy" class="block p-3 rounded-xl hover:bg-gray-50">Privacy</router-link>
+      <router-link to="/privacy/health" class="block p-3 rounded-xl hover:bg-gray-50">Health information</router-link>
       <button v-if="!deleting" class="block w-full text-left p-3 rounded-xl text-red-700 hover:bg-red-50" @click="deleting = true">
         Delete my account
       </button>

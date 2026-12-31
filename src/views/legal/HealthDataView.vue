@@ -10,12 +10,12 @@ const sections = [
   { heading: 'Who can see it', text: [
     'You. A coach sees it only after you accept them as your coach and also say yes to sharing check-ins with them. A coach can ask, and nothing is shared unless you say yes.',
     'We keep the date of each request and answer, and the wording you were shown. You can read that record in Settings, under what your coaches see.',
-    'Supabase stores it for us. The admin screens of the app do not show it.',
+    'Supabase stores it for us. The admin screens of the app do not show it, but the people who run the service can reach the database it is stored in.',
   ] },
   { heading: 'Your choices', text: [
-    'Stop sharing with a coach at any time in Settings. They lose access straight away, including to older check-ins.',
-    'Delete one check-in, or delete them all and stop, under Progress on your dashboard. They are removed straight away. Copies in backups are removed as those backups expire.',
-    `To ask for a copy or a correction: ${legal.contactEmail ? `write to ${legal.contactEmail}.` : 'contact details will be added here before launch.'}`,
+    'Stop sharing with a coach at any time in Settings. They lose access straight away, including to older check-ins. We cannot take back what a coach has already read or written down.',
+    'Delete one check-in, or delete them all and stop, under Progress on your dashboard. They are removed straight away. We keep the dates you agreed and stopped, and the wording you were shown. Copies in backups are removed as those backups expire.',
+    `To ask for a copy, a correction or a list of who it was shared with, or to question an answer we gave you: ${legal.contactEmail ? `write to ${legal.contactEmail}.` : 'contact details will be added here before launch.'}`,
   ] },
 ]
 </script>

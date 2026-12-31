@@ -60,6 +60,7 @@ async function answer(coachId: string, kind: ShareKind, share: boolean) {
         <p class="text-sm text-gray-700">
           A coach you accept sees your profile and the sessions they set for you: whether you did them, your results and your notes.
           Anything more is up to you, and you can stop at any time.
+          <router-link to="/privacy/health" class="font-medium text-summit-700">How we handle health information</router-link>
         </p>
         <p v-if="error" role="alert" class="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{{ error }}</p>
         <p v-if="!coaches.length" class="card p-4 text-sm text-gray-700">You don't have a coach on CoachHub, so nothing is shared.</p>

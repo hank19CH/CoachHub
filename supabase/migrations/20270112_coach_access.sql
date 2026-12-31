@@ -58,10 +58,10 @@ create policy "Athletes see their own consent" on public.check_in_consents for s
 create or replace function public.sharing_notices()
 returns table (kind text, notice text) language sql immutable as $$
   values
-    ('check_ins', 'Your daily check-ins, past and new: how ready you feel, sleep, energy, soreness and stress. This is health information.'),
-    ('personal_bests', 'All your personal bests, past and new, including ones from outside this coach''s sessions.'),
-    ('goals', 'Your events and goals, as you gave them when you signed up.'),
-    ('keep_check_ins', 'CoachHub keeps your daily check-ins: how ready you feel, sleep, energy, soreness and stress. This is health information, kept so you can see your own history. No coach can see it unless you say yes to that coach. You can delete one entry, or delete them all and stop, at any time.');
+    ('check_ins', 'Your daily check-ins, past and new: how ready you feel, sleep, energy, soreness and stress. This is health information. Your coach uses it to plan and adjust your training. You can stop at any time in Settings, and they lose access straight away.'),
+    ('personal_bests', 'All your personal bests, past and new, including ones from outside this coach''s sessions. Your coach uses them to plan your training. You can stop at any time in Settings.'),
+    ('goals', 'Your events and goals, as you gave them when you signed up. Your coach uses them to plan your training. You can stop at any time in Settings.'),
+    ('keep_check_ins', 'CoachHub keeps your daily check-ins: how ready you feel, sleep, energy, soreness and stress. This is health information, kept so you can see your own history. No coach can see it unless you say yes to that coach. Supabase stores it for us. You can delete one entry, or delete them all and stop, at any time under Progress on your dashboard.');
 $$;
 
 create or replace function public.check_notice(p_kind text, p_notice text)

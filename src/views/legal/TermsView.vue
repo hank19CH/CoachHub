@@ -9,6 +9,7 @@ const sections = [
   ] },
   { heading: 'Training and your health', text: [
     `Coaches write the training on ${legal.appName}. They are independent and responsible for the training and advice they give. We do not check it, and we do not check every coach's qualifications.`,
+    'If you are a coach and an athlete shares information with you, use it only to coach that athlete. Do not pass it on, and stop using it when they stop sharing.',
     'Training carries a risk of injury. Check with a doctor before you start if you have an injury or a health condition, and stop if something hurts. Nothing here is medical advice.',
   ] },
   { heading: 'What is yours', text: [
