@@ -33,6 +33,8 @@ const sections = computed(() => [
   ] },
   { heading: 'What is yours', text: [
     'You own what you post and the programs you write. You let us store it and show it to the people you choose, so that the service works.',
+    'We may use how you use the social features for advertising, as the Privacy page explains. We do not use your training, health or coaching information for it.',
+    'Other people can copy or pass on what you post. Think before you post anything about your health.',
     'Only post or import what you have the right to use.',
   ] },
   { heading: 'How to behave', text: [

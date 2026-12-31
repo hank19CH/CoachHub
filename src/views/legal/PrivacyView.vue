@@ -14,6 +14,7 @@ const sections = [
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
   { heading: 'Who can see it', text: [
+    'Your training, health and coaching information is shared only with the people you choose, such as a coach you accept. The companies under Services we use store or process it for us, and the law can require us to hand information over.',
     'A coach you have not accepted sees only your public profile and the posts you let them see.',
     'A coach you accept also sees your name and photo if your account is private, and the sessions they set for you: whether you did them, your results, your notes to them and any personal best set in one. They do not see sessions from another coach.',
     'Your check-ins, your other personal bests, your events and goals, and your training notes are shared with a coach only if you say yes to that coach. A coach can ask, and you can pause their requests. We keep the date of each request and answer, the wording you were shown, and any pause you set, which that coach can see. You can stop sharing at any time in Settings.',
@@ -24,15 +25,21 @@ const sections = [
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
     'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents or training notes.',
-    'We do not sell your information or show you ads.',
+    'We do not sell your information.',
+  ] },
+  { heading: 'Advertising', text: [
+    'We do not show ads today. We may in the future use how you use the social features to choose ads: your posts, likes, comments, who you follow and your public profile. Before we start, we will update this page and tell you in the app, including what choices you have.',
+    'We do not use your training, health or coaching information for advertising. That covers your sessions, results, check-ins, questionnaire answers, documents, notes, coach feedback and messages.',
+    'If you put any of that in a post, such as an injury, a scan or a session\'s results, we do not use it to choose ads either. But people who can see a post can copy it or pass it on, and we cannot control that. Leave out anything you want to keep private.',
   ] },
   { heading: 'Services we use', text: [
     'Supabase stores the data and files, Vercel hosts the website, and Stripe takes payments. We never see or keep full card numbers.',
+    'Google provides the fonts on our pages and sign-in with Google, if you use it. Videos from YouTube and Vimeo come from those companies. They can see that your device loaded something from them.',
     'Our database and files are kept in the United States. If you live in another country, such as Australia, your information is sent to and stored in the United States.',
     'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers, documents and training notes are not sent.',
   ] },
   { heading: 'On your device', text: [
-    'We keep you signed in and save a session in progress on your phone, so a lost signal does not lose your results. We do not use advertising cookies.',
+    'We keep you signed in and save a session in progress on your phone, so a lost signal does not lose your results. We do not use advertising cookies today.',
     'When something in the app fails, we record what failed and on which page. We do not record who you are, and email addresses and account numbers are removed first.',
   ] },
   { heading: 'Your choices', text: [
