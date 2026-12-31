@@ -1,6 +1,5 @@
-/** Training notes, written by an athlete or their coach. The database enforces who sees what; see 20270118_training_notes.sql. */
+/** Training notes, written by an athlete or their coach. Who else reads them is a sharing choice (kind 'notes' in sharing.ts). The database enforces who sees what; see 20270118_training_notes.sql. */
 import { supabase } from '@/lib/supabase'
-import { fetchNotices } from '@/services/sharing'
 
 export interface TrainingNote {
   id: string
@@ -10,8 +9,6 @@ export interface TrainingNote {
   /** Empty when the writer closed their account, or their profile is private to the reader */
   author: { display_name: string } | null
 }
-/** A share without a notice belongs to the coach who wrote the note */
-export interface MyNote extends TrainingNote { shares: { coach_id: string; notice: string | null; stopped_at: string | null }[] }
 
 const db = supabase as any
 async function run<T>(query: PromiseLike<{ data: any; error: any }>): Promise<T> {
@@ -27,22 +24,11 @@ export async function deleteNote(id: string): Promise<void> {
   if (!gone.length) throw new Error('The note was not deleted')
 }
 
-// Athlete
-export const fetchMyNotes = (me: string) =>
-  run<MyNote[]>(db.from('training_notes').select(`${NOTE}, shares:note_shares(coach_id, notice, stopped_at)`)
-    .eq('athlete_id', me).order('created_at', { ascending: false }))
-export async function fetchNoteNotices(): Promise<{ keep: string; share: string }> {
-  const n = await fetchNotices()
-  return { keep: n.keep_note, share: n.share_note }
-}
+/** Newest first: all of an athlete's notes for them, and for a coach the ones they may read */
+export const fetchNotes = (athleteId: string) =>
+  run<TrainingNote[]>(db.from('training_notes').select(NOTE).eq('athlete_id', athleteId).order('created_at', { ascending: false }))
 export const saveMyNote = (me: string, body: string, notice: string) =>
   run<string>(db.rpc('write_note', { p_athlete: me, p_body: body, p_notice: notice }))
-export const shareNote = (id: string, coachId: string, share: boolean, notice: string) =>
-  run<null>(db.rpc('share_note', { p_note: id, p_coach: coachId, p_share: share, p_notice: notice }))
-
-// Coach
-export const fetchNotesAbout = (athleteId: string) =>
-  run<TrainingNote[]>(db.from('training_notes').select(NOTE).eq('athlete_id', athleteId).order('created_at', { ascending: false }))
 export const writeNote = (athleteId: string, body: string) => run<string>(db.rpc('write_note', { p_athlete: athleteId, p_body: body }))
 /** The coach who wrote a note can take it back for a day */
 export const canTakeBack = (note: TrainingNote, me: string) =>

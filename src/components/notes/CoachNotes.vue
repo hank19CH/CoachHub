@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** For a coach: notes they wrote about this athlete, and notes the athlete shares with them. */
+/** For a coach: notes they wrote about this athlete, and all the others once the athlete shares them. */
 import { onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import NoteCard from '@/components/notes/NoteCard.vue'
 import NoteSheet from '@/components/notes/NoteSheet.vue'
-import { canTakeBack, deleteNote, fetchNotesAbout, writeNote, type TrainingNote } from '@/services/notes'
+import { canTakeBack, deleteNote, fetchNotes, writeNote, type TrainingNote } from '@/services/notes'
 import { reportError } from '@/utils/errorReporting'
 
 const props = defineProps<{ athleteId: string; name: string }>()
@@ -17,7 +17,7 @@ const takingBack = ref<TrainingNote | null>(null)
 const busy = ref(false)
 const error = ref('')
 
-const load = async () => { notes.value = await fetchNotesAbout(props.athleteId) }
+const load = async () => { notes.value = await fetchNotes(props.athleteId) }
 onMounted(async () => {
   try {
     await load()
@@ -57,11 +57,11 @@ async function run(action: () => Promise<unknown>) {
         <button v-if="canTakeBack(n, me)" class="min-h-[44px] text-sm font-medium text-red-700" @click="takingBack = n">Take back</button>
       </NoteCard>
     </div>
-    <p v-else class="text-sm text-gray-600">No notes yet. {{ name }} sees any note you write, and can share their own with you.</p>
+    <p v-else class="text-sm text-gray-600">No notes yet. {{ name }} sees any note you write.</p>
     <p v-if="error && !writing" role="alert" class="mt-2 text-sm text-red-700">{{ error }}</p>
 
     <NoteSheet v-if="writing" title="Write a training note" :action="`Send to ${name}`" :busy="busy" :error="error" @save="b => run(() => writeNote(athleteId, b))" @close="writing = false">
-      <p class="text-sm text-gray-700">{{ name }} sees this straight away and can share it with their other coaches. Keep it to training, and leave out injuries and health details. You can take it back for 24 hours.</p>
+      <p class="text-sm text-gray-700">{{ name }} sees this straight away and can let their other coaches read it. Keep it to training, and leave out injuries and health details. You can take it back for 24 hours.</p>
     </NoteSheet>
     <ConfirmDialog :open="!!takingBack" :loading="busy" title="Take back this note?" confirm-text="Take back"
       :message="`It is removed for everyone, and ${name} is told you took it back.`" @confirm="run(() => deleteNote(takingBack!.id))" @cancel="takingBack = null" />
