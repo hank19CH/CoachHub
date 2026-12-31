@@ -1,10 +1,10 @@
 /** What an athlete shares with a coach beyond the coach's own sessions. The database enforces it; see 20270112_coach_access.sql. */
 import { supabase } from '@/lib/supabase'
 
-export const SHARE_KINDS = ['check_ins', 'personal_bests', 'goals'] as const
+export const SHARE_KINDS = ['check_ins', 'personal_bests', 'goals', 'notes'] as const
 export type ShareKind = (typeof SHARE_KINDS)[number]
 export const SHARE_LABELS: Record<ShareKind, string> = {
-  check_ins: 'Daily check-ins', personal_bests: 'All personal bests', goals: 'Events and goals',
+  check_ins: 'Daily check-ins', personal_bests: 'All personal bests', goals: 'Events and goals', notes: 'Training notes',
 }
 
 /** One ask or one yes. Closed rows stay as the record. */
@@ -36,7 +36,7 @@ export async function fetchShares(filter: Partial<Pick<Share, 'athlete_id' | 'co
   return (data as Share[]).sort((a, b) => at(b).localeCompare(at(a)))
 }
 
-type NoticeKind = ShareKind | 'keep_check_ins' | 'keep_answers' | 'share_answers' | 'keep_documents' | 'share_document'
+type NoticeKind = ShareKind | 'keep_check_ins' | 'keep_answers' | 'share_answers' | 'keep_documents' | 'share_document' | 'keep_note'
 /** The exact wording to show before someone says yes. It is sent back with the answer and kept. */
 export async function fetchNotices(): Promise<Record<NoticeKind, string>> {
   const rows = await call<{ kind: string; notice: string }[]>('sharing_notices')

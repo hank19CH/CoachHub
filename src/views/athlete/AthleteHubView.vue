@@ -56,6 +56,13 @@ const tools: ToolSection[] = [
         path: '/documents',
         icon: 'receipt',
         color: 'bg-summit-600'
+      },
+      {
+        name: 'Training notes',
+        description: 'From your coaches, and your own',
+        path: '/notes',
+        icon: 'receipt',
+        color: 'bg-summit-800'
       }
     ]
   },
