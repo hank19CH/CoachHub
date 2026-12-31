@@ -35,9 +35,13 @@ async function run<T>(query: PromiseLike<{ data: any; error: any }>): Promise<T>
 const DOCUMENT = 'id, title, dated, body, file_path, file_type'
 export const documentDay = (d: string) => parseIsoDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Opened through the signed-in person each time, never by a link that keeps working after sharing stops */
+/**
+ * Opened through the signed-in person each time, never by a link that keeps working after sharing stops.
+ * Supabase's cache answers a repeated address for the same login without asking the database again (seen on live,
+ * 31 Dec 2026), so each opening uses a new address.
+ */
 export async function openFile(doc: AthleteDocument): Promise<Blob> {
-  const { data, error } = await supabase.storage.from(BUCKET).download(doc.file_path!)
+  const { data, error } = await supabase.storage.from(BUCKET).download(`${doc.file_path}?once=${crypto.randomUUID()}`)
   if (error) throw error
   return new Blob([data], { type: doc.file_type! }) // the type the database checked, not one the file claims
 }
