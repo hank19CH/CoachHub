@@ -66,6 +66,7 @@ async function confirmDelete() {
         <span class="min-w-0 truncate">{{ coach.display_name }}</span>
         <button class="btn-secondary btn-sm flex-shrink-0" @click="leaving = coach">Leave</button>
       </div>
+      <router-link to="/settings/sharing" class="block mt-1 text-sm font-medium text-summit-700">Choose what {{ coaches.length === 1 ? 'your coach sees' : 'each coach sees' }}</router-link>
       <p v-if="paying" role="alert" class="mt-2 text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">
         You still pay this coach. <router-link to="/purchases" class="font-semibold underline">Cancel the subscription</router-link> first, so you aren't charged again.
       </p>
@@ -101,7 +102,7 @@ async function confirmDelete() {
     <ConfirmDialog
       :open="!!leaving"
       :title="`Leave ${leaving?.display_name}?`"
-      message="They will no longer see your results or check-ins. Sessions you haven't done yet come off your schedule. Everything you finished stays with you."
+      message="They will no longer see your results or anything you shared. Sessions you haven't done yet come off your schedule. Everything you finished stays with you."
       confirm-text="Leave"
       :loading="busy"
       @confirm="confirmLeave"

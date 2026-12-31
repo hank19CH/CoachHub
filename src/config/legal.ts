@@ -8,6 +8,6 @@ export const legal = {
   operator: '',
   /** Where people send privacy questions and requests */
   contactEmail: '',
-  updated: '30 December 2026',
+  updated: '31 December 2026',
 }
 export const legalIsDraft = !legal.operator || !legal.contactEmail

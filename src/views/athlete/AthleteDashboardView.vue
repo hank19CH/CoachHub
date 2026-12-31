@@ -9,6 +9,7 @@ import AssignmentCard from '@/components/athlete/AssignmentCard.vue'
 import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
 import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
+import AccessRequests from '@/components/athlete/AccessRequests.vue'
 import RecentResults from '@/components/athlete/RecentResults.vue'
 import ShareMoments from '@/components/social/ShareMoments.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
@@ -153,7 +154,7 @@ onMounted(() => {
           <h1 class="text-3xl font-bold text-gray-900">
             {{ greeting }}, {{ authStore.profile?.display_name?.split(' ')[0] || 'Athlete' }}!
           </h1>
-          <p class="text-gray-600 mt-1">Your dashboard. Only you and your coach see this.</p>
+          <p class="text-gray-600 mt-1">Only you see this page. <router-link to="/settings/sharing" class="font-medium text-summit-700">What your coaches see</router-link></p>
         </div>
 
         <nav class="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl" aria-label="Dashboard views">
@@ -219,6 +220,7 @@ onMounted(() => {
 
     <!-- Main Content -->
     <div v-else class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <AccessRequests class="mb-8" />
       <ReadinessCheckIn v-if="isToday" class="mb-8" />
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center items-center py-20">

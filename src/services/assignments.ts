@@ -1,4 +1,5 @@
 import { addDays, isoDate } from '@/utils/dates'
+import { fetchShares, type Share } from '@/services/sharing'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 import { updateStreak } from '@/utils/streaks'
@@ -145,7 +146,7 @@ export async function completeWorkout(
       if (resultsError) throw resultsError
       saved = inserted ?? []
     }
-    await savePersonalBests(athleteId, bests, new Map(saved.map(r => [r.exercise_id, r.id])))
+    await savePersonalBests(assignmentId, athleteId, bests, new Map(saved.map(r => [r.exercise_id, r.id])))
 
     // 3. Update assignment status to completed
     //    (a row the database's access rules hide is skipped without an error, so check one changed)
@@ -221,9 +222,10 @@ async function markPersonalBests(
 
 /**
  * Best-effort: the session is already saved, so a failure here is logged and never blocks it.
- * Bests are private to the athlete and coach; nothing is posted unless the athlete shares it.
+ * Bests are private to the athlete and the coaches who may see them; nothing is posted unless the athlete shares it.
  */
 async function savePersonalBests(
+  assignmentId: string,
   athleteId: string,
   bests: NewBest[],
   resultIds: Map<string, string>
@@ -247,16 +249,17 @@ async function savePersonalBests(
       continue
     }
     if (best.improved) {
-      await notifyPersonalBest(athleteId, best.exercise_name, best.pb_type, best.value)
+      await notifyPersonalBest(assignmentId, athleteId, best.exercise_name, best.pb_type, best.value)
     }
   }
 }
 
 /**
- * PB notifications: one for the athlete ("New PB"), one for each active coach
- * ("Alex hit a PB"). Best-effort — never blocks a workout completion.
+ * PB notifications: one for the athlete ("New PB"), one ("Alex hit a PB") for each coach who may see it:
+ * the one who set this session, and any the athlete shares bests with. Best-effort — never blocks a workout completion.
  */
 async function notifyPersonalBest(
+  assignmentId: string,
   athleteId: string,
   exerciseName: string,
   pbType: 'weight' | 'reps' | 'time' | 'distance',
@@ -264,10 +267,15 @@ async function notifyPersonalBest(
 ): Promise<void> {
   try {
     const pretty = formatPbValue(pbType, value)
-    const [{ data: athlete }, { data: coaches }] = await Promise.all([
+    const [{ data: athlete }, { data: links }, { data: session }, sharedWith] = await Promise.all([
       supabase.from('profiles').select('display_name, username').eq('id', athleteId).maybeSingle(),
       supabase.from('coach_athletes').select('coach_id').eq('athlete_id', athleteId).eq('status', 'active'),
-    ]) as [{ data: { display_name: string; username: string } | null }, { data: { coach_id: string }[] | null }]
+      supabase.from('workout_assignments').select('coach_id').eq('id', assignmentId).maybeSingle(),
+      fetchShares({ athlete_id: athleteId, kind: 'personal_bests', status: 'approved' }),
+    ]) as [{ data: { display_name: string; username: string } | null }, { data: { coach_id: string }[] | null },
+      { data: { coach_id: string | null } | null }, Share[]]
+    const maySee = new Set([session?.coach_id, ...sharedWith.map(s => s.coach_id)])
+    const coaches = (links ?? []).filter(l => maySee.has(l.coach_id))
 
     const name = athlete?.display_name || 'Your athlete'
     const own = {
@@ -278,7 +286,7 @@ async function notifyPersonalBest(
       message: `${pretty} — your best yet.`,
       action_url: '/athlete/dashboard?view=progress',
     }
-    const forCoaches = (coaches ?? []).map(c => ({
+    const forCoaches = coaches.map(c => ({
       user_id: c.coach_id,
       actor_id: athleteId,
       type: 'personal_best',

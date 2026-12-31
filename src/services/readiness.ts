@@ -28,6 +28,12 @@ export const readinessService = {
     return data
   },
 
+  async deleteCheckIn(id: string): Promise<void> {
+    const { data, error } = await supabase.from('readiness_logs').delete().eq('id', id).select('id')
+    if (error) throw error
+    if (!data?.length) throw new Error('The check-in was not deleted')
+  },
+
   /**
    * Get today's readiness log for an athlete
    */
@@ -70,7 +76,7 @@ export const readinessService = {
   },
 
   /**
-   * The newest check-in from each of a coach's active athletes since yesterday, lowest score first
+   * The newest check-in from each athlete who shares them with this coach, since yesterday, lowest score first
    */
   async getCoachAthletesReadiness(coachId: string): Promise<AthleteReadiness[]> {
     const { data: links, error: linksError } = await supabase
