@@ -10,6 +10,7 @@ import SessionRow from '@/components/athlete/SessionRow.vue'
 import WorkoutPreviewModal from '@/components/athlete/WorkoutPreviewModal.vue'
 import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
 import AccessRequests from '@/components/athlete/AccessRequests.vue'
+import DueQuestionnaires from '@/components/questionnaires/DueQuestionnaires.vue'
 import RecentResults from '@/components/athlete/RecentResults.vue'
 import ShareMoments from '@/components/social/ShareMoments.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
@@ -221,6 +222,7 @@ onMounted(() => {
     <!-- Main Content -->
     <div v-else class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <AccessRequests class="mb-8" />
+      <DueQuestionnaires v-if="isToday" class="mb-8" />
       <ReadinessCheckIn v-if="isToday" class="mb-8" />
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center items-center py-20">

@@ -21,6 +21,6 @@ const value = defineModel<number | null>({ required: true })
         {{ n }}
       </button>
     </div>
-    <div class="mt-1 flex justify-between text-xs text-gray-600"><span>1: {{ low }}</span><span>{{ max }}: {{ high }}</span></div>
+    <div v-if="low || high" class="mt-1 flex justify-between text-xs text-gray-600"><span>1: {{ low }}</span><span>{{ max }}: {{ high }}</span></div>
   </fieldset>
 </template>

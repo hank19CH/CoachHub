@@ -46,7 +46,6 @@ Deno.serve(async (req) => {
       targetRpe,
       dayOfWeek,
       athleteLevel,
-      injuries,
       equipment,
       coachPrompt,
       athleteContext,
@@ -70,7 +69,6 @@ ${methodologyContext ? `${methodologyContext}\n` : ''}**Session Context:**
 - Target RPE: ${targetRpe || 7}/10
 - Day: ${dayOfWeek !== undefined ? dayNames[dayOfWeek] : 'unspecified'}
 - Athlete Level: ${athleteLevel || 'intermediate'}
-${injuries ? `- Injuries/Limitations: ${injuries}` : ''}
 ${equipment?.length ? `- Equipment: ${equipment.join(', ')}` : ''}
 
 **Coach Instructions:**

@@ -13,6 +13,7 @@ const coachNavItems = [
   { icon: 'workouts', label: 'Workouts', route: '/coach/workouts' },
   { icon: 'athletes', label: 'Athletes', route: '/coach/athletes' },
   { icon: 'groups', label: 'Groups', route: '/coach/groups' },
+  { icon: 'questionnaires', label: 'Questionnaires', route: '/coach/questionnaires' },
   { icon: 'import', label: 'Import', route: '/coach/import' },
   { icon: 'philosophy', label: 'Philosophy', route: '/coach/philosophy' },
   { icon: 'store', label: 'Store', route: '/coach/store' },
@@ -94,6 +95,9 @@ const avatarUrl = computed(() => authStore.avatarUrl)
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M3 9h18M3 9a3 3 0 006 0m0 0a3 3 0 006 0m0 0a3 3 0 006 0M5 12v8h14v-8M10 20v-5h4v5" />
         </svg>
         <!-- Philosophy -->
+        <svg v-else-if="item.icon === 'questionnaires'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6" />
+        </svg>
         <svg v-else-if="item.icon === 'philosophy'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
         </svg>

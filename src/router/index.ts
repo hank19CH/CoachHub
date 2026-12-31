@@ -258,7 +258,38 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresCoach: true }
     },
 
+    {
+      path: '/coach/questionnaires',
+      name: 'coach-questionnaires',
+      component: () => import('@/views/coach/QuestionnairesView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/questionnaires/new',
+      name: 'new-questionnaire',
+      component: () => import('@/views/coach/QuestionnaireEditorView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+    {
+      path: '/coach/questionnaires/:id',
+      name: 'questionnaire',
+      component: () => import('@/views/coach/QuestionnaireEditorView.vue'),
+      meta: { requiresAuth: true, requiresCoach: true }
+    },
+
     // Athlete-specific routes
+    {
+      path: '/questionnaires',
+      name: 'my-questionnaires',
+      component: () => import('@/views/athlete/QuestionnairesView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
+    {
+      path: '/questionnaires/:id',
+      name: 'answer-questionnaire',
+      component: () => import('@/views/athlete/AnswerQuestionnaireView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
+    },
     {
       path: '/athlete/hub',
       name: 'athlete-hub',

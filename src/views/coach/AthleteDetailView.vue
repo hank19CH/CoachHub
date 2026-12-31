@@ -9,6 +9,7 @@ import { reportError } from '@/utils/errorReporting'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import TrainingTrends from '@/components/progress/TrainingTrends.vue'
 import PersonalBests from '@/components/progress/PersonalBests.vue'
+import SharedAnswers from '@/components/questionnaires/SharedAnswers.vue'
 import SharedWithCoach from '@/components/coach/SharedWithCoach.vue'
 import CheckInHistory from '@/components/progress/CheckInHistory.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -154,6 +155,7 @@ const about = computed(() => [overview.value?.sport, ...(overview.value?.events 
       <!-- Bests from this coach's sessions; all of them, and check-ins, once shared -->
       <PersonalBests :athlete-id="athleteId" class="mt-8" />
       <CheckInHistory :athlete-id="athleteId" class="mt-8" />
+      <SharedAnswers :athlete-id="athleteId" class="mt-8" />
       <SharedWithCoach :athlete-id="athleteId" :name="athlete?.display_name || 'The athlete'" class="mt-8" />
 
       <!-- Workout History -->

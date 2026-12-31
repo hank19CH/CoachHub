@@ -39,6 +39,13 @@ const tools: ToolSection[] = [
         path: '/coach/groups',
         icon: 'user-group',
         color: 'bg-purple-500'
+      },
+      {
+        name: 'Questionnaires',
+        description: 'Readiness, injuries & check-ins',
+        path: '/coach/questionnaires',
+        icon: 'clipboard',
+        color: 'bg-summit-700'
       }
     ]
   },

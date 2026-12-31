@@ -7,7 +7,7 @@ import { saveAthleteAbout } from '@/services/onboarding'
 const emit = defineEmits<{ (e: 'next'): void }>()
 const authStore = useAuthStore()
 
-const GOALS = ['Compete', 'Get faster', 'Get stronger', 'Stay fit', 'Return from injury']
+const GOALS = ['Compete', 'Get faster', 'Get stronger', 'Stay fit', 'Get back into training']
 const TRACK_EVENTS = ['100m', '200m', '400m', '800m', 'Hurdles', 'Relays', 'Jumps', 'Throws']
 
 const sports = ref<{ id: string; name: string }[]>([])
