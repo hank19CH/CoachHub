@@ -46,6 +46,18 @@ export async function fetchNotices(): Promise<Record<NoticeKind, string>> {
 export const requestAccess = (athleteId: string, kind: ShareKind) =>
   call('request_access', { p_athlete: athleteId, p_kind: kind })
 
+/** When this coach's requests start again, or null if they aren't paused */
+export async function fetchPause(athleteId: string, coachId: string): Promise<string | null> {
+  const { data, error } = await db.from('request_pauses').select('until').eq('athlete_id', athleteId).eq('coach_id', coachId)
+    .gt('until', new Date().toISOString()).maybeSingle()
+  if (error) throw error
+  return data?.until ?? null
+}
+export const PAUSE_DAYS = [2, 7, 14] as const
+/** 0 ends the pause */
+export const pauseRequests = (coachId: string, days: (typeof PAUSE_DAYS)[number] | 0) =>
+  call('pause_requests', { p_coach: coachId, p_days: days })
+
 /** false also declines an open request */
 export const setSharing = (coachId: string, kind: ShareKind, share: boolean, notice: string) =>
   call('set_sharing', { p_coach: coachId, p_kind: kind, p_share: share, p_notice: notice })

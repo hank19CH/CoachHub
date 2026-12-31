@@ -46,7 +46,7 @@ export async function deleteForm(id: string): Promise<void> {
   const gone = await run<unknown[]>(db.from('questionnaires').delete().eq('id', id).select('id'))
   if (!gone.length) throw new Error('The questionnaire was not deleted')
 }
-/** How many athletes got it. Those who already have it, or said no in the last 30 days, are left out. */
+/** How many athletes got it. Those who already have it, or have paused this coach's requests, are left out. */
 export const sendForm = (id: string, athleteIds: string[], start: string, every: number | null) =>
   run<number>(db.rpc('send_questionnaire', { p_questionnaire: id, p_athletes: athleteIds, p_start: start, p_every: every }))
 export const fetchSends = (formId: string) =>
