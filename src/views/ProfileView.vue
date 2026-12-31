@@ -8,6 +8,7 @@ import type { Profile, CoachProfile, UserStreak } from '@/types/database'
 import PostCard from '@/components/feed/PostCard.vue'
 import PostSkeleton from '@/components/feed/PostSkeleton.vue'
 import SafetyMenu from '@/components/social/SafetyMenu.vue'
+import ProfileStats from '@/components/profile/ProfileStats.vue'
 import FollowButton from '@/components/social/FollowButton.vue'
 import { getPostsBy, type FeedPost } from '@/services/feed'
 import { trackEvent } from '@/utils/analytics'
@@ -395,7 +396,9 @@ async function loadPosts(userId: string) {
       </div>
     </div>
 
-    <!-- Stats -->
+    <ProfileStats :user-id="displayProfile.id" :own="isOwnProfile" />
+
+    <!-- Posts, followers, following -->
     <div class="flex justify-center gap-8 py-4 border-y border-feed-border">
       <div class="text-center">
         <p class="font-bold text-gray-900">{{ postCount }}</p>

@@ -96,6 +96,7 @@ export interface Database {
           sport_ids: string[]
           onboarding_completed_at: string | null  // Sprint 14.5: null = still onboarding
           onboarding_flags: string[]              // tours seen, checklist dismissed, …
+          shown_stats: string[]                   // stats chosen for the profile, see services/profileStats
           created_at: string
           updated_at: string
         }
@@ -110,6 +111,7 @@ export interface Database {
           sport_ids?: string[]
           onboarding_completed_at?: string | null
           onboarding_flags?: string[]
+          shown_stats?: string[]
           created_at?: string
           updated_at?: string
         }
@@ -124,6 +126,7 @@ export interface Database {
           sport_ids?: string[]
           onboarding_completed_at?: string | null
           onboarding_flags?: string[]
+          shown_stats?: string[]
           updated_at?: string
         }
       }

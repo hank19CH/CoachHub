@@ -65,25 +65,21 @@ export interface AthleteOverview {
   sport: string | null
   events: string[]
   goals: string[]
-  bests: { id: string; exercise_name: string; pb_type: 'weight' | 'reps' | 'time' | 'distance'; value: number; achieved_at: string }[]
 }
 
-/** What the coach should know before writing training: sport, events, goals and best results. */
+/** What the coach should know before writing training: sport, events and goals. */
 export async function fetchAthleteOverview(athleteId: string): Promise<AthleteOverview> {
-  const [profile, details, bests] = await Promise.all([
+  const [profile, details] = await Promise.all([
     supabase.from('profiles').select('id, username, display_name, avatar_url').eq('id', athleteId).maybeSingle(),
     supabase.from('athlete_profiles').select('events, goals, sport:sports(name)').eq('id', athleteId).maybeSingle(),
-    supabase.from('personal_bests').select('id, exercise_name, pb_type, value, achieved_at')
-      .eq('athlete_id', athleteId).order('achieved_at', { ascending: false }).limit(20),
   ]) as any[]
-  const failed = profile.error ?? details.error ?? bests.error
+  const failed = profile.error ?? details.error
   if (failed) throw failed
   return {
     profile: profile.data,
     sport: details.data?.sport?.name ?? null,
     events: details.data?.events ?? [],
     goals: details.data?.goals ?? [],
-    bests: bests.data ?? [],
   }
 }
 

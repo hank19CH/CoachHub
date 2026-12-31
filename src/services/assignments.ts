@@ -276,7 +276,7 @@ async function notifyPersonalBest(
       type: 'personal_best',
       title: `New PB: ${exerciseName}`,
       message: `${pretty} — your best yet.`,
-      action_url: '/athlete/dashboard',
+      action_url: '/athlete/dashboard?view=progress',
     }
     const forCoaches = (coaches ?? []).map(c => ({
       user_id: c.coach_id,

@@ -29,7 +29,7 @@ onMounted(async () => {
         .from('user_streaks')
         .select('current_streak, longest_streak')
         .eq('user_id', authStore.user.id)
-        .single(),
+        .maybeSingle(),
       supabase
         .from('workout_assignments')
         .select('*', { count: 'exact', head: true })
