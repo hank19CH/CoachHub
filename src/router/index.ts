@@ -38,6 +38,12 @@ const router = createRouter({
       meta: { public: true, plain: true }
     },
     {
+      path: '/privacy/health',
+      name: 'privacy-health',
+      component: () => import('@/views/legal/HealthDataView.vue'),
+      meta: { public: true, plain: true }
+    },
+    {
       path: '/privacy',
       name: 'privacy',
       component: () => import('@/views/legal/PrivacyView.vue'),
@@ -86,6 +92,12 @@ const router = createRouter({
       name: 'blocked-accounts',
       component: () => import('@/views/BlockedAccountsView.vue'),
       meta: { requiresAuth: true }
+    },
+    {
+      path: '/settings/sharing',
+      name: 'sharing',
+      component: () => import('@/views/SharingView.vue'),
+      meta: { requiresAuth: true, requiresAthlete: true }
     },
     {
       path: '/interests',

@@ -3,13 +3,13 @@ import { supabase } from '@/lib/supabase'
 
 // ============================================
 // Athlete History Analysis Service
-// Pre-computes training context for AI prompts (9.5b+)
+// Pre-computes training context for AI prompts (9.5b+). Training only: check-ins, injuries and
+// sign-up details are never put in a prompt. Sharing them with a coach isn't a yes to that.
 // ============================================
 
 export interface AthleteHistorySummary {
   athleteId: string
   displayName: string
-  level: string | null
   weeksAnalyzed: number
   /** Total volume load (sets × reps × weight) over the period */
   totalVolumeLoad: number
@@ -19,8 +19,6 @@ export interface AthleteHistorySummary {
   volumeTrend: 'increasing' | 'stable' | 'decreasing'
   /** Average session RPE from feedback */
   avgSessionRpe: number | null
-  /** Average readiness score (last 2 weeks) */
-  avgReadiness: number | null
   /** Top exercises by frequency */
   topExercises: { name: string; frequency: number; bestWeight: number | null }[]
   /** ACWR estimate */
@@ -49,12 +47,6 @@ export const athleteHistoryService = {
     const { data: profile } = await supabase
       .from('profiles')
       .select('display_name')
-      .eq('id', athleteId)
-      .single()
-
-    const { data: athleteProfile } = await supabase
-      .from('athlete_profiles')
-      .select('competition_level, injury_notes')
       .eq('id', athleteId)
       .single()
 
@@ -97,15 +89,6 @@ export const athleteHistoryService = {
       session_rpe: fc.overall_rpe,
       created_at: fc.completed_at
     })) || []
-
-    // Get readiness logs (last 2 weeks for recent trend)
-    const twoWeeksAgo = new Date()
-    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
-    const { data: readinessLogs } = await supabase
-      .from('readiness_logs')
-      .select('subjective_score, sleep_quality, muscle_soreness, energy_level')
-      .eq('athlete_id', athleteId)
-      .gte('log_date', isoDate(twoWeeksAgo))
 
     // ============================================
     // Compute metrics
@@ -165,14 +148,6 @@ export const athleteHistoryService = {
       ? Math.round((rpeValues.reduce((a, b) => a + b, 0) / rpeValues.length) * 10) / 10
       : null
 
-    // Readiness
-    const readinessScores = (readinessLogs || [])
-      .filter(r => r.subjective_score != null)
-      .map(r => r.subjective_score!)
-    const avgReadiness = readinessScores.length > 0
-      ? Math.round((readinessScores.reduce((a, b) => a + b, 0) / readinessScores.length) * 10) / 10
-      : null
-
     // ACWR (simplified: last week / 4-week avg)
     let acwr: number | null = null
     if (weekVolsArray.length >= 4) {
@@ -198,25 +173,15 @@ export const athleteHistoryService = {
     if (acwr && acwr > 1.3) flags.push(`High ACWR (${acwr}) — injury risk`)
     if (acwr && acwr < 0.8 && acwr > 0) flags.push(`Low ACWR (${acwr}) — possible detraining`)
     if (avgSessionRpe && avgSessionRpe >= 8.5) flags.push(`High avg RPE (${avgSessionRpe}) — possible overreaching`)
-    if (avgReadiness && avgReadiness <= 4) flags.push(`Low readiness trend (${avgReadiness}/10)`)
     if (volumeTrend === 'decreasing') flags.push('Volume trend: decreasing')
-
-    // Check for high soreness
-    const avgSoreness = readinessLogs && readinessLogs.length > 0
-      ? readinessLogs.filter(r => r.muscle_soreness != null).reduce((a, r) => a + (r.muscle_soreness || 0), 0) / readinessLogs.length
-      : 0
-    if (avgSoreness >= 3.5) flags.push(`Elevated soreness (avg ${avgSoreness.toFixed(1)}/5)`)
 
     // Build compact text for LLM context
     const contextText = buildContextText({
       displayName: profile?.display_name || 'Athlete',
-      level: athleteProfile?.competition_level || null,
-      injuries: athleteProfile?.injury_notes || null,
       weeksAnalyzed: weekVolsArray.length,
       avgWeeklyVolume,
       volumeTrend,
       avgSessionRpe,
-      avgReadiness,
       acwr,
       topExercises,
       flags,
@@ -225,13 +190,11 @@ export const athleteHistoryService = {
     return {
       athleteId,
       displayName: profile?.display_name || 'Unknown',
-      level: athleteProfile?.competition_level || null,
       weeksAnalyzed: weekVolsArray.length,
       totalVolumeLoad: Math.round(totalVolumeLoad),
       avgWeeklyVolume,
       volumeTrend,
       avgSessionRpe,
-      avgReadiness,
       topExercises,
       acwr,
       flags,
@@ -260,13 +223,10 @@ function getExerciseName(result: any): string | null {
 
 function buildContextText(data: {
   displayName: string
-  level: string | null
-  injuries: string | null
   weeksAnalyzed: number
   avgWeeklyVolume: number
   volumeTrend: string
   avgSessionRpe: number | null
-  avgReadiness: number | null
   acwr: number | null
   topExercises: { name: string; frequency: number; bestWeight: number | null }[]
   flags: string[]
@@ -275,12 +235,9 @@ function buildContextText(data: {
     `Athlete: ${data.displayName}`,
   ]
 
-  if (data.level) lines.push(`Level: ${data.level}`)
-  if (data.injuries) lines.push(`Injuries/Notes: ${data.injuries}`)
   lines.push(`Training data: ${data.weeksAnalyzed} weeks analyzed`)
   lines.push(`Avg weekly volume: ${(data.avgWeeklyVolume / 1000).toFixed(1)} tonnes (${data.volumeTrend})`)
   if (data.avgSessionRpe) lines.push(`Avg session RPE: ${data.avgSessionRpe}/10`)
-  if (data.avgReadiness) lines.push(`Recent readiness: ${data.avgReadiness}/10`)
   if (data.acwr) lines.push(`ACWR: ${data.acwr}`)
 
   if (data.topExercises.length > 0) {

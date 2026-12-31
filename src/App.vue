@@ -90,7 +90,7 @@ onUnmounted(() => {
   </PublicLayout>
 
   <!-- Signed-out pages, and the few that look the same to everyone (invite, reset, legal) -->
-  <AuthLayout v-else-if="!authStore.isAuthenticated || route.meta.plain" :wide="route.path === '/terms' || route.path === '/privacy'">
+  <AuthLayout v-else-if="!authStore.isAuthenticated || route.meta.plain" :wide="route.path === '/terms' || route.path.startsWith('/privacy')">
     <ErrorBoundary>
       <RouterView :key="route.fullPath" />
     </ErrorBoundary>

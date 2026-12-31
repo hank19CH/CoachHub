@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase'
 import { addDays, isoDate, parseIsoDate } from '@/utils/dates'
 import { fetchCoachAthletes } from '@/services/athletes'
 import { readinessService } from '@/services/readiness'
+import { fetchShares } from '@/services/sharing'
 import { listApplications, listOpenSales } from '@/services/store'
 import type { AthleteSignals, LoggedSession } from '@/utils/progress'
 
@@ -48,6 +49,8 @@ export interface CoachOverview {
   athletes: { id: string; name: string; avatar_url: string | null; signals: AthleteSignals }[]
   today: { done: number; planned: number }
   checkedIn: number
+  /** Athletes who share their check-ins with this coach */
+  sharingCheckIns: number
   applications: number
   servicesToDeliver: number
 }
@@ -55,7 +58,7 @@ export interface CoachOverview {
 /** Everything the coach's dashboard opens with, for their active athletes. */
 export async function fetchCoachOverview(coachId: string): Promise<CoachOverview> {
   const today = isoDate(new Date())
-  const [links, checkIns, assignments, unanswered, applications, sales] = await Promise.all([
+  const [links, checkIns, assignments, unanswered, applications, sales, sharing] = await Promise.all([
     fetchCoachAthletes(coachId),
     readinessService.getCoachAthletesReadiness(coachId),
     allRows<{ athlete_id: string; assigned_date: string; status: string }>(() => supabase
@@ -71,6 +74,7 @@ export async function fetchCoachOverview(coachId: string): Promise<CoachOverview
       .order('completed_at').order('id')),
     listApplications(coachId),
     listOpenSales(coachId),
+    fetchShares({ coach_id: coachId, kind: 'check_ins', status: 'approved' }),
   ])
 
   const count = (rows: { athlete_id: string }[], id: string) => rows.filter(r => r.athlete_id === id).length
@@ -95,6 +99,7 @@ export async function fetchCoachOverview(coachId: string): Promise<CoachOverview
     athletes,
     today: { done: todays.filter(a => a.status === 'completed').length, planned: todays.length },
     checkedIn: checkIns.filter(c => c.log_date === today).length,
+    sharingCheckIns: sharing.length,
     applications: applications.length,
     servicesToDeliver: sales.filter(s => s.kind === 'service').length,
   }

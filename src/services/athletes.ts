@@ -1,3 +1,4 @@
+import { isoDate } from '@/utils/dates'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
@@ -32,29 +33,26 @@ export async function fetchCoachAthletes(coachId: string): Promise<AthleteWithPr
         bio,
         user_type,
         is_private,
-        created_at
+        created_at,
+        last_session:workout_completions(completed_at)
       )
     `)
     .eq('coach_id', coachId)
     .eq('status', 'active')
     .order('created_at', { ascending: false })
+    // One per athlete: the newest session this coach assigned that they finished
+    .order('completed_at', { referencedTable: 'athlete.last_session', ascending: false })
+    .limit(1, { referencedTable: 'athlete.last_session' })
 
   if (error) {
     console.error('Error fetching coach athletes:', error)
     throw error
   }
 
-  // The streak row already holds the day of each athlete's last finished session
-  const { data: streaks, error: streakError } = await supabase
-    .from('user_streaks')
-    .select('user_id, last_workout_date')
-    .in('user_id', data.map((r: any) => r.athlete_id))
-  if (streakError) console.error('Error fetching last workout dates:', streakError)
-  const lastDates = new Map((streaks ?? []).map((s: any) => [s.user_id, s.last_workout_date]))
-
+  const day = (at?: string) => (at ? isoDate(new Date(at)) : null)
   const athletesWithProfile = data.map((relation: any) => ({
     ...relation,
-    last_workout_date: lastDates.get(relation.athlete_id) ?? null,
+    last_workout_date: day(relation.athlete?.last_session?.[0]?.completed_at),
   }))
 
   return athletesWithProfile as AthleteWithProfile[]
@@ -67,19 +65,22 @@ export interface AthleteOverview {
   goals: string[]
 }
 
-/** What the coach should know before writing training: sport, events and goals. */
+/** Name, photo and sport from the profile, plus events and goals once the athlete shares them. */
 export async function fetchAthleteOverview(athleteId: string): Promise<AthleteOverview> {
-  const [profile, details] = await Promise.all([
-    supabase.from('profiles').select('id, username, display_name, avatar_url').eq('id', athleteId).maybeSingle(),
-    supabase.from('athlete_profiles').select('events, goals, sport:sports(name)').eq('id', athleteId).maybeSingle(),
+  const [profile, shared] = await Promise.all([
+    supabase.from('profiles').select('id, username, display_name, avatar_url, sport_ids').eq('id', athleteId).maybeSingle(),
+    (supabase as any).rpc('get_shared_goals', { p_athlete: athleteId }),
   ]) as any[]
-  const failed = profile.error ?? details.error
+  const failed = profile.error ?? shared.error
   if (failed) throw failed
+  const sports = profile.data?.sport_ids?.length
+    ? await supabase.from('sports').select('name').in('id', profile.data.sport_ids) as any
+    : { data: [] }
   return {
     profile: profile.data,
-    sport: details.data?.sport?.name ?? null,
-    events: details.data?.events ?? [],
-    goals: details.data?.goals ?? [],
+    sport: (sports.data ?? []).map((s: any) => s.name).join(', ') || null,
+    events: shared.data?.[0]?.events ?? [],
+    goals: shared.data?.[0]?.goals ?? [],
   }
 }
 
