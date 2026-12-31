@@ -86,7 +86,7 @@ const long = (d: string) => parseIsoDate(d).toLocaleDateString(undefined, { week
       <button class="mt-3 min-h-[44px] text-sm font-medium text-red-700" @click="deleting = 'all'">Delete all my check-ins and stop</button>
       <ConfirmDialog :open="!!deleting" :loading="busy" confirm-text="Delete"
         :title="deleting === 'all' ? 'Delete all your check-ins?' : 'Delete this check-in?'"
-        :message="deleting === 'all' ? 'Every check-in you have made is deleted, including older ones, and sharing them stops. You can start again later.' : 'It is removed for you and for any coach you share check-ins with.'"
+        :message="deleting === 'all' ? 'Every check-in you have made is deleted, including older ones, and sharing them stops. If a coach could see them, we ask them to delete any copies. You can start again later.' : 'It is removed for you and for any coach you share check-ins with. If a coach could see it, we ask them to delete any copies.'"
         @confirm="confirmDelete" @cancel="deleting = null" />
     </template>
   </section>

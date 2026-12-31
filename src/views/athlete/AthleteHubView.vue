@@ -49,6 +49,13 @@ const tools: ToolSection[] = [
         path: '/questionnaires',
         icon: 'receipt',
         color: 'bg-summit-700'
+      },
+      {
+        name: 'My documents',
+        description: 'Reports and advice, private until you share',
+        path: '/documents',
+        icon: 'receipt',
+        color: 'bg-summit-600'
       }
     ]
   },
