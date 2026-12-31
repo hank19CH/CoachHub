@@ -199,10 +199,11 @@ begin
    order by e.confirmed_at;
 end $$;
 
--- 9. Nobody can write a notice that looks like ours (as in 20270113, plus the new type)
-drop policy if exists "Only CoachHub sends its own notices" on public.notifications;
-create policy "Only CoachHub sends its own notices" on public.notifications as restrictive for insert to anon, authenticated
-  with check (type not in ('moderation', 'new_report', 'app_error', 'access_request', 'access_answer', 'questionnaire', 'questionnaire_answer', 'account_locked'));
+-- 9. Nobody can write this notice themselves. A policy of its own, so it doesn't matter which other
+--    migration last rewrote the list in "Only CoachHub sends its own notices".
+drop policy if exists "Only CoachHub says an account is locked" on public.notifications;
+create policy "Only CoachHub says an account is locked" on public.notifications as restrictive for insert to anon, authenticated
+  with check (type <> 'account_locked');
 
 do $$ declare f text; begin
   foreach f in array array['eligibility_of(uuid)', 'i_am_eligible()', 'my_eligibility()', 'set_region(text)', 'my_subscriptions()',
