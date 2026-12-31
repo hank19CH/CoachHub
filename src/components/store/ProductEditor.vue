@@ -30,6 +30,7 @@ const draft = ref<ProductDraft>({
   group_id: p?.group_id ?? null,
   is_published: p?.is_published ?? true,
   requires_application: p?.requires_application ?? false,
+  joins_roster: p?.joins_roster ?? false,
   max_active: p?.max_active ?? null,
   turnaround_days: p?.turnaround_days ?? null,
   buyer_question: p?.buyer_question ?? '',
@@ -141,6 +142,10 @@ async function save() {
       <p v-if="youGet" class="text-sm text-gray-600 -mt-2">You get {{ youGet }}{{ recurring ? ` a ${draft.billing_interval}` : '' }} after CoachHub’s {{ PLATFORM_FEE_PERCENT }}%, before Stripe’s card fee.</p>
       <p v-if="recurring && draft.id && Number.isFinite(cents) && cents !== product?.price_cents" class="text-sm text-gray-600 -mt-2">People already subscribed keep paying the old price.</p>
 
+      <label v-if="draft.kind === 'program'" class="flex items-start gap-3 min-h-[44px]">
+        <input v-model="draft.joins_roster" type="checkbox" class="mt-0.5 w-5 h-5 accent-summit-800 flex-shrink-0" />
+        <span class="text-sm text-gray-800"><strong class="block">Add buyers to my roster</strong> You coach them through it: you see their results, and they get your welcome package. Uses a seat each.</span>
+      </label>
       <template v-if="draft.kind === 'service'">
         <div>
           <label class="label" for="offer-question">What do you need from the buyer? (optional)</label>

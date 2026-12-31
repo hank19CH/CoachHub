@@ -11,7 +11,7 @@ const sections = [
     'Whether you are 18 or over, and when you told us. We do not ask for your date of birth. Nobody else sees it in the app.',
     'Your training: plans, sessions, results, personal bests, goals, session notes, training notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. Answers to a coach\'s questionnaire are treated the same way and kept only if you save them. Documents you save under My documents are treated the same way too, and so are training notes you write yourself. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
-    'If you are a coach, the notes in your notebook.',
+    'If you are a coach, the notes in your notebook and your welcome package. If you are an athlete, the welcome checklist a coach sent you and what you ticked. Your coach does not see your ticks.',
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
   { heading: 'Who can see it', text: [

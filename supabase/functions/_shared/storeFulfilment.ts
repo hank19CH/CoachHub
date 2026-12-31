@@ -3,7 +3,8 @@
 // the buyer's return from checkout does the same work as the webhook).
 //
 //   program   → every session of the plan on the buyer's calendar, from the week they chose. The buyer
-//               does not join the roster or use a seat, and their results stay private.
+//               does not join the roster or use a seat, and their results stay private, unless the
+//               coach set the program to add buyers to the roster (joins_roster).
 //   service   → a job on the coach's to-do list, with the buyer's answer and a due date
 //   coaching  → joins the roster (uses a seat), plus the starting plan if there is one; the coach publishes weekly
 //   squad     → joins the roster and the group; the coach publishes to the group
@@ -145,7 +146,7 @@ export async function fulfilOrder(admin: Admin, orderId: string): Promise<void> 
   let delivered = 0
   let missing = '' // what the order should have delivered but no longer exists
   try {
-    if (isRecurring(order.kind)) await joinRoster(admin, order.coach_id, order.buyer_id)
+    if (isRecurring(order.kind) || order.joins_roster) await joinRoster(admin, order.coach_id, order.buyer_id)
     if (order.kind === 'program') {
       if (order.plan_id) {
         delivered = await deliverWholePlan(admin, {
@@ -217,16 +218,16 @@ export async function revokeOrder(admin: Admin, orderId: string): Promise<void> 
   if (order.kind === 'program') {
     await must(admin.from('workout_assignments').delete().eq('store_order_id', order.id).eq('status', 'pending'), 'take back sessions')
   }
-  if (!isRecurring(order.kind)) return
+  if (!isRecurring(order.kind) && !order.joins_roster) return
 
   if (order.kind === 'squad' && order.group_id) {
     await must(admin.from('group_members').delete().eq('group_id', order.group_id).eq('athlete_id', order.buyer_id), 'group')
   }
-  // Another live subscription with this coach keeps the roster link
+  // Another live subscription with this coach, or a program that came with a place, keeps the roster link
   const others = await must(
     admin.from('store_orders').select('id').eq('coach_id', order.coach_id).eq('buyer_id', order.buyer_id)
-      .neq('id', order.id).in('status', ['active', 'past_due']),
-    'other subscriptions',
+      .neq('id', order.id).or('status.in.(active,past_due),and(joins_roster.is.true,status.eq.paid)'),
+    'other purchases',
   )
   if (others.length) return
   const ended = await must(

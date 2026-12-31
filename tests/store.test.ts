@@ -52,7 +52,7 @@ test('monthly income counts weekly plans as 52 weeks a year and leaves out ones 
 test('an offer that could not be delivered cannot be published', () => {
   const draft: ProductDraft = {
     kind: 'program', title: 'Base', description: '', price_cents: 4900, currency: 'aud', billing_interval: null, plan_id: null, group_id: null,
-    is_published: true, requires_application: false, max_active: null, turnaround_days: null, buyer_question: '',
+    is_published: true, requires_application: false, joins_roster: false, max_active: null, turnaround_days: null, buyer_question: '',
   }
   assert.match(validateDraft(draft)!, /plan/)
   assert.equal(validateDraft({ ...draft, is_published: false }), null)

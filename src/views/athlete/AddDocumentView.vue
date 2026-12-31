@@ -7,9 +7,12 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import { FILE_TYPES, MAX_BYTES, fetchDocumentNotices, fetchRequestsToMe, saveDocument, withoutPhotoDetails, type RequestToMe } from '@/services/documents'
 import { reportError } from '@/utils/errorReporting'
 import { today } from '@/utils/dates'
+import { backFrom } from '@/services/welcome'
 
 const router = useRouter()
-const requestId = useRoute().query.for as string | undefined
+const route = useRoute()
+const requestId = route.query.for as string | undefined
+const back = backFrom(route.query, '/documents')
 const me = useAuthStore().user!.id
 const request = ref<RequestToMe | null>(null)
 const notices = ref({ keep: '', share: '' })
@@ -58,7 +61,7 @@ async function save(share: boolean) {
     }
     await saveDocument(me, { title: title.value, dated: dated.value, body: body.value, file: blob }, notices.value.keep,
       share ? { request: request.value!.id, notice: notices.value.share } : undefined)
-    router.replace('/documents')
+    router.replace(back)
   } catch (e) {
     const code = (e as { message?: string }).message ?? ''
     if (/NOTICE_CHANGED|REQUEST_CLOSED/.test(code)) {
@@ -76,7 +79,7 @@ async function save(share: boolean) {
 
 <template>
   <div class="pb-20">
-    <PageHeader title="Add a document" show-back back-to="/documents" />
+    <PageHeader title="Add a document" show-back :back-to="back" />
     <div class="max-w-2xl mx-auto p-4">
       <div v-if="state === 'loading'" class="card h-48 animate-pulse bg-gray-100"></div>
       <div v-else-if="state === 'failed'" class="card p-4 flex items-center justify-between gap-3 text-sm text-gray-700">

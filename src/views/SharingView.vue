@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** The athlete decides, coach by coach, what is shared beyond that coach's own sessions. */
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { backFrom } from '@/services/welcome'
 import { useAuthStore } from '@/stores/auth'
 import { fetchMyCoaches, type MyCoach } from '@/services/account'
 import { describeShare, fetchNotices, fetchShares, setSharing, shareDay, SHARE_KINDS, SHARE_LABELS, type Share, type ShareKind } from '@/services/sharing'
@@ -9,6 +11,7 @@ import PauseRequests from '@/components/athlete/PauseRequests.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
 const me = useAuthStore().user!.id
+const back = backFrom(useRoute().query, '/settings')
 const coaches = ref<MyCoach[]>([])
 const shares = ref<Share[]>([])
 const notices = ref<Record<string, string>>({})
@@ -51,7 +54,7 @@ async function answer(coachId: string, kind: ShareKind, share: boolean) {
 
 <template>
   <div class="pb-20">
-    <PageHeader title="What your coaches see" show-back back-to="/settings" />
+    <PageHeader title="What your coaches see" show-back :back-to="back" />
     <div class="max-w-2xl mx-auto p-4 space-y-4">
       <div v-if="failed" class="card p-4 flex items-center justify-between gap-3 text-sm text-gray-700">
         This could not be loaded. <button class="btn-secondary btn-sm" @click="load">Try again</button>

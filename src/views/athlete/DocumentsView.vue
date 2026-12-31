@@ -10,9 +10,12 @@ import { fetchMyCoaches, type MyCoach } from '@/services/account'
 import { closeRequest, deleteDocument, documentDay, fetchDocumentNotices, fetchMyDocuments, fetchRequestsToMe, shareDocument, type MyDocument, type RequestToMe } from '@/services/documents'
 import { fetchMyAnswers } from '@/services/questionnaires'
 import { byForm, type AnswerSet } from '@/utils/questionnaire'
+import { useRoute } from 'vue-router'
+import { backFrom } from '@/services/welcome'
 import { reportError } from '@/utils/errorReporting'
 
 const me = useAuthStore().user!.id
+const back = backFrom(useRoute().query, '/athlete/hub')
 const docs = ref<MyDocument[]>([])
 const requests = ref<RequestToMe[]>([])
 const coaches = ref<MyCoach[]>([])
@@ -66,7 +69,7 @@ async function change(action: () => Promise<unknown>) {
 
 <template>
   <div class="pb-20">
-    <PageHeader title="My documents" show-back back-to="/athlete/hub" />
+    <PageHeader title="My documents" show-back :back-to="back" />
     <div class="max-w-2xl mx-auto p-4 space-y-8">
       <div v-if="failed" class="card p-4 flex items-center justify-between gap-3 text-sm text-gray-700">
         This could not be loaded. <button class="btn-secondary btn-sm" @click="start">Try again</button>

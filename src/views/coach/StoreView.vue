@@ -105,16 +105,18 @@ async function connectPayouts() {
   }
 }
 
-const copied = ref(false)
-async function share() {
+const copied = ref('')
+/** The whole page, or the one link that takes an athlete from an offer to paying and joining */
+async function share(offer?: StoreProduct) {
+  const url = storeUrl(authStore.profile?.username ?? '', offer?.id)
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ title: page.value.store_headline || authStore.displayName, url: link.value })
+      await navigator.share({ title: offer?.title || page.value.store_headline || authStore.displayName, url })
       return
     }
-    await navigator.clipboard.writeText(link.value)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 2000)
+    await navigator.clipboard.writeText(url)
+    copied.value = offer?.id ?? 'page'
+    setTimeout(() => (copied.value = ''), 2000)
   } catch { /* closed the share sheet, or no clipboard: the address is on the page to copy */ }
 }
 
@@ -144,7 +146,7 @@ async function remove() {
 }
 const delivers = (p: StoreProduct) => {
   const plan = plans.value.find(x => x.id === p.plan_id)?.name
-  if (p.kind === 'program') return plan ? `Sends ${plan}` : 'No plan chosen'
+  if (p.kind === 'program') return plan ? `Sends ${plan}${p.joins_roster ? ', joins your roster' : ''}` : 'No plan chosen'
   if (p.kind === 'service') return p.turnaround_days ? `Due ${p.turnaround_days} days after buying` : 'No due date'
   if (p.kind === 'squad') return groups.value.find(g => g.id === p.group_id)?.name ? `Joins ${groups.value.find(g => g.id === p.group_id)!.name}` : 'No group chosen'
   return plan ? `Starts with ${plan}` : 'You write their training'
@@ -177,7 +179,7 @@ async function message(userId: string) {
           <p class="text-sm text-gray-700 break-all">{{ link }}</p>
           <p v-if="authStore.profile?.is_private" class="text-sm text-amber-900 bg-amber-50 rounded-lg px-3 py-2">Your account is private, so only your followers and clients can open this page. <router-link to="/settings" class="font-semibold underline">Change it in Settings</router-link>.</p>
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="btn-primary min-h-[44px] text-sm" @click="share">{{ copied ? 'Link copied' : 'Share' }}</button>
+            <button type="button" class="btn-primary min-h-[44px] text-sm" @click="share()">{{ copied === 'page' ? 'Link copied' : 'Share' }}</button>
             <router-link :to="`/store/${authStore.profile?.username}`" class="btn-secondary min-h-[44px] text-sm">View page</router-link>
             <button type="button" class="btn-secondary min-h-[44px] text-sm" @click="editingPage = true">Edit page</button>
           </div>
@@ -237,7 +239,8 @@ async function message(userId: string) {
               </div>
               <p class="text-sm text-gray-700">{{ KIND_LABELS[p.kind].name }}, <strong class="text-gray-900">{{ priceLabel(p) }}</strong></p>
               <p class="text-sm text-gray-600">{{ delivers(p) }}<template v-if="p.max_active">. {{ p.max_active }} spots</template><template v-if="p.requires_application">. Apply first</template></p>
-              <div class="flex gap-2 mt-1">
+              <div class="flex flex-wrap gap-2 mt-1">
+                <button v-if="p.is_published" type="button" class="btn-primary min-h-[44px] text-sm" :aria-label="`Share the link to ${p.title}`" @click="share(p)">{{ copied === p.id ? 'Link copied' : 'Share link' }}</button>
                 <button type="button" class="btn-secondary min-h-[44px] text-sm" @click="editing = { product: p }">Edit</button>
                 <button type="button" class="min-h-[44px] text-sm font-semibold px-3 text-red-700 hover:bg-red-50 rounded-lg" @click="removing = p">Delete</button>
               </div>

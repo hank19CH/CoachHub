@@ -166,6 +166,9 @@ Deno.serve(async (req) => {
           const left = await must(admin.rpc('store_spots_left', { p_product_id: product.id }), 'spots')
           if (left === 0) return json({ error: 'All spots are taken right now' }, 409)
         }
+      }
+
+      if (recurring || product.joins_roster) {
         // Joining the roster uses one of the coach's seats, unless they are on it already
         const link = await must(
           admin.from('coach_athletes').select('status').eq('coach_id', product.coach_id).eq('athlete_id', user.id).maybeSingle(), 'roster')
@@ -204,6 +207,7 @@ Deno.serve(async (req) => {
           stripe_account_id: payout.stripe_account_id,
           plan_id: product.plan_id,
           group_id: product.group_id,
+          joins_roster: product.joins_roster,
           start_date: product.kind === 'program' ? programStart(body.startDate) : null,
           ...(product.kind === 'service'
             ? {

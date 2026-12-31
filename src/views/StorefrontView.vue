@@ -2,6 +2,7 @@
 /**
  * A coach's public page: /store/:username. Who they are, what they offer, what buyers say. Anyone can
  * read it; buying and applying need an account, and signing up brings people straight back here.
+ * /store/:username/:offer shows one offer first: the link a coach sends to someone who already knows them.
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,6 +13,7 @@ import { normalizeVideoUrl, videoSource } from '@/utils/video'
 import OfferCard from '@/components/store/OfferCard.vue'
 import BuySheet from '@/components/store/BuySheet.vue'
 import ApplySheet from '@/components/store/ApplySheet.vue'
+import { fetchWelcomes } from '@/services/welcome'
 import StarRating from '@/components/store/StarRating.vue'
 
 const route = useRoute()
@@ -20,6 +22,8 @@ const authStore = useAuthStore()
 
 const username = computed(() => String(route.params.username ?? ''))
 const store = ref<Storefront | null>(null)
+const linked = computed(() => store.value?.products.find(p => p.id === route.params.offer) ?? null)
+const shown = computed(() => linked.value ? [linked.value] : store.value?.products ?? [])
 const loading = ref(true)
 const error = ref('')
 const buying = ref<PublicProduct | null>(null)
@@ -52,6 +56,7 @@ async function load() {
 // ─── Back from Stripe ───────────────────────────────────────────────
 const purchase = ref<'' | 'checking' | 'done' | 'slow' | 'cancelled'>('')
 const bought = ref<{ kind: string; title: string } | null>(null)
+const checklist = ref('') // the coach's welcome, if joining brought one
 async function finishPurchase() {
   const orderId = String(route.query.order ?? '')
   if (route.query.purchase === 'cancelled') { purchase.value = 'cancelled'; return }
@@ -62,8 +67,11 @@ async function finishPurchase() {
       const order = await confirmOrder(orderId)
       if (order.fulfilled) {
         bought.value = order
-        purchase.value = 'done'
         await load()
+        if (order.kind !== 'service') {
+          checklist.value = await fetchWelcomes().then(all => all.find(w => w.coach.id === coach.value.id)?.id ?? '', () => '')
+        }
+        purchase.value = 'done'
         return
       }
     } catch (e) {
@@ -130,7 +138,8 @@ async function message() {
       <div v-if="purchase === 'done'" role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col gap-2 items-start">
         <p class="font-semibold text-emerald-900">You’re in: {{ bought?.title }}</p>
         <p class="text-sm text-emerald-900">{{ bought?.kind === 'program' ? 'Your sessions are on your calendar.' : bought?.kind === 'service' ? `${coach.display_name} has your order.` : `${coach.display_name} has been told and will send your training.` }}</p>
-        <router-link :to="bought?.kind === 'service' ? '/purchases' : '/athlete/dashboard'" class="btn-primary min-h-[44px]">{{ bought?.kind === 'service' ? 'See your purchase' : 'Go to your training' }}</router-link>
+        <router-link v-if="checklist" :to="`/welcome/${checklist}`" class="btn-primary min-h-[44px]">Get started</router-link>
+        <router-link v-else :to="bought?.kind === 'service' ? '/purchases' : '/athlete/dashboard'" class="btn-primary min-h-[44px]">{{ bought?.kind === 'service' ? 'See your purchase' : 'Go to your training' }}</router-link>
       </div>
       <p v-else-if="purchase === 'checking'" role="status" class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-800">Finishing your purchase…</p>
       <p v-else-if="purchase === 'slow'" role="status" class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">Your purchase is taking longer than usual. We’ll notify you when it’s ready, and it will show in <router-link to="/purchases" class="font-semibold underline">Purchases</router-link>. Don’t pay again.</p>
@@ -154,8 +163,8 @@ async function message() {
             <li v-for="c in chips" :key="c" class="text-xs font-medium bg-white/15 rounded-full px-2.5 py-1">{{ c }}</li>
           </ul>
           <div class="flex flex-wrap gap-3 pt-1">
-            <a v-if="store.products.length" href="#offers" class="btn bg-white text-summit-800 hover:bg-summit-50 min-h-[44px]">See what’s on offer</a>
-            <button v-if="generalApply === 'apply'" type="button" class="btn border border-white/40 text-white hover:bg-white/10 min-h-[44px]" @click="apply(null)">Apply for coaching</button>
+            <a v-if="store.products.length" href="#offers" class="btn bg-white text-summit-800 hover:bg-summit-50 min-h-[44px]">{{ linked ? 'See the offer' : 'See what’s on offer' }}</a>
+            <button v-if="generalApply === 'apply' && !linked" type="button" class="btn border border-white/40 text-white hover:bg-white/10 min-h-[44px]" @click="apply(null)">Apply for coaching</button>
             <button v-if="authStore.isAuthenticated && !isOwner" type="button" class="btn border border-white/40 text-white hover:bg-white/10 min-h-[44px]" :disabled="messaging" @click="message">{{ messaging ? 'Opening…' : 'Message' }}</button>
           </div>
           <p v-if="generalApply === 'applied'" class="text-sm text-white/90">You’ve applied for coaching. {{ coach.display_name }} will reply soon.</p>
@@ -164,11 +173,13 @@ async function message() {
       </header>
 
       <section v-if="store.products.length" id="offers" aria-labelledby="offers-h" class="scroll-mt-16 flex flex-col gap-3">
-        <h2 id="offers-h" class="font-display text-xl font-bold text-gray-900">What’s on offer</h2>
-        <div :class="['grid gap-4', store.products.length > 1 && 'md:grid-cols-2']">
-          <OfferCard v-for="p in store.products" :key="p.id" :product="p" :open="store.open" :signed-in="authStore.isAuthenticated"
+        <h2 id="offers-h" class="font-display text-xl font-bold text-gray-900">{{ linked ? 'Your offer' : 'What’s on offer' }}</h2>
+        <p v-if="route.params.offer && !linked" class="text-sm text-gray-700">The offer you were sent isn’t available any more. Here’s what {{ coach.display_name }} has now.</p>
+        <div :class="['grid gap-4', shown.length > 1 && 'md:grid-cols-2']">
+          <OfferCard v-for="p in shown" :key="p.id" :product="p" :open="store.open" :signed-in="authStore.isAuthenticated"
             :is-athlete="authStore.isAthlete" :is-owner="isOwner" @buy="buy(p)" @apply="apply(p)" />
         </div>
+        <router-link v-if="linked && store.products.length > 1" :to="`/store/${coach.username}`" class="text-sm font-semibold text-summit-700 underline min-h-[44px] inline-flex items-center self-start">See everything {{ coach.display_name }} offers</router-link>
       </section>
       <p v-else class="text-sm text-gray-700 bg-white rounded-2xl border border-gray-200 p-6 text-center">{{ isOwner ? 'You have no live offers yet.' : 'Nothing for sale right now.' }}</p>
 

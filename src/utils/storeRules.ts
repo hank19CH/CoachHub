@@ -5,7 +5,7 @@ import { addDays, nextMonday } from '../../supabase/functions/_shared/planDelive
 export const PLATFORM_FEE_PERCENT = 10 // keep in step with supabase/functions/_shared/storeFulfilment.ts
 
 export const KIND_LABELS: Record<StoreProductKind, { name: string; coach: string; example: string }> = {
-  program: { name: 'Program', coach: 'One payment. The whole plan lands on the buyer’s calendar. They don’t use a seat, and their results stay private.', example: 'e.g. 8-week strength base' },
+  program: { name: 'Program', coach: 'One payment. The whole plan lands on the buyer’s calendar. Unless you add them to your roster below, they don’t use a seat and their results stay private.', example: 'e.g. 8-week strength base' },
   service: { name: 'One-off service', coach: 'One payment for a job you do once, such as a video review or a consultation. It goes on your to-do list.', example: 'e.g. Technique video review' },
   coaching: { name: 'Coaching', coach: 'Repeating payment. The buyer joins your roster and you write their training. Uses a seat.', example: 'e.g. Online coaching' },
   squad: { name: 'Squad', coach: 'Repeating payment. The buyer joins one of your groups and gets what you send the group. Uses a seat.', example: 'e.g. Tuesday night squad' },
@@ -49,7 +49,7 @@ export function startWeeks(today = new Date(), count = 8): { value: string; labe
 }
 
 export type ProductDraft = Pick<StoreProduct,
-  'kind' | 'title' | 'price_cents' | 'currency' | 'billing_interval' | 'plan_id' | 'group_id' | 'is_published' | 'requires_application' | 'max_active' | 'turnaround_days'
+  'kind' | 'title' | 'price_cents' | 'currency' | 'billing_interval' | 'plan_id' | 'group_id' | 'is_published' | 'requires_application' | 'joins_roster' | 'max_active' | 'turnaround_days'
 > & { id?: string; description: string; buyer_question: string }
 
 export function validateDraft(d: ProductDraft): string | null {

@@ -19,7 +19,7 @@ const terms = computed(() => isRecurring(props.product.kind)
   ? `${price.value} today, then ${price.value} every ${props.product.billing_interval} until you cancel. Cancel in Purchases and you keep access to the end of the time you’ve paid for.`
   : `One payment of ${price.value}.`)
 const next = computed(() => ({
-  program: `${props.product.sessions} sessions go on your training calendar straight away.`,
+  program: `${props.product.sessions} sessions go on your training calendar straight away.${props.product.joins_roster ? ` You also join ${props.coachName}’s roster, and they’ll see your results in the sessions they set. You choose what else to share.` : ''}`,
   service: `${props.coachName} gets your order straight away${props.product.turnaround_days ? ` and aims to finish within ${props.product.turnaround_days} days` : ''}. You can message each other here.`,
   coaching: `You join ${props.coachName}’s roster, and they write your training. They’ll see your results in it. You choose what else to share.`,
   squad: `You join the squad, and its sessions go on your calendar. ${props.coachName} will see your results in them. You choose what else to share.`,
@@ -44,7 +44,7 @@ async function pay() {
   <BottomSheet :title="product.title" @close="emit('close')">
     <form class="flex flex-col gap-4" @submit.prevent="pay">
       <p class="text-sm text-gray-700">{{ next }}</p>
-      <CoachNotesNotice v-if="product.kind === 'coaching' || product.kind === 'squad'" :coach-name="coachName" />
+      <CoachNotesNotice v-if="isRecurring(product.kind) || product.joins_roster" :coach-name="coachName" />
       <div v-if="product.kind === 'program'">
         <label class="label" for="buy-start">Start the week of</label>
         <select id="buy-start" v-model="startDate" class="input">

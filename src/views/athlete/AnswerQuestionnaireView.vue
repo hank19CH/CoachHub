@@ -11,10 +11,13 @@ import { endSend, fetchAnswerNotices, fetchSentToMe, saveAnswers, type SentToMe 
 import { answersToSave, dueSince, repeatLabel, type Answers } from '@/utils/questionnaire'
 import { reportError } from '@/utils/errorReporting'
 import { today } from '@/utils/dates'
+import { backFrom } from '@/services/welcome'
 
 const router = useRouter()
 const me = useAuthStore().user!.id
-const id = useRoute().params.id as string
+const route = useRoute()
+const id = route.params.id as string
+const back = backFrom(route.query, '/questionnaires')
 const send = ref<SentToMe | null>(null)
 const notices = ref({ keep: '', share: '' })
 const state = ref<'loading' | 'failed' | 'gone' | 'intro' | 'questions'>('loading')
@@ -42,7 +45,7 @@ async function save(share: boolean) {
   error.value = ''
   try {
     await saveAnswers(send.value!, today(), answersToSave(send.value!.form.questions, answers.value), notices.value.keep, share ? notices.value.share : null)
-    router.replace('/questionnaires')
+    router.replace(back)
   } catch (e) {
     const code = (e as { message?: string }).message ?? ''
     if (/FORM_CHANGED|NOTICE_CHANGED/.test(code)) {
@@ -64,7 +67,7 @@ async function decline() {
   error.value = ''
   try {
     await endSend(id)
-    router.replace('/questionnaires')
+    router.replace(back)
   } catch (e) {
     reportError(e, 'AnswerQuestionnaireView')
     error.value = 'That did not go through. Try again.'
@@ -75,7 +78,7 @@ async function decline() {
 
 <template>
   <div class="pb-20">
-    <PageHeader :title="send?.form.title ?? 'Questionnaire'" show-back back-to="/questionnaires" />
+    <PageHeader :title="send?.form.title ?? 'Questionnaire'" show-back :back-to="back" />
     <div class="max-w-2xl mx-auto p-4 space-y-5">
       <div v-if="state === 'loading'" class="card h-48 animate-pulse bg-gray-100"></div>
       <div v-else-if="state === 'failed'" class="card p-4 flex items-center justify-between gap-3 text-sm text-gray-700">

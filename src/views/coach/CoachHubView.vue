@@ -46,6 +46,13 @@ const tools: ToolSection[] = [
         path: '/coach/questionnaires',
         icon: 'clipboard',
         color: 'bg-summit-700'
+      },
+      {
+        name: 'Welcome package',
+        description: 'What new athletes get when they join',
+        path: '/coach/welcome',
+        icon: 'clipboard',
+        color: 'bg-emerald-600'
       }
     ]
   },
