@@ -8,7 +8,7 @@
 Set by Henry on 2026-12-30. The sprints below keep their scope; this decides what comes first.
 
 1. **Coach and athlete use** — finish Sprint 14.5, plus: coach feedback visible to athletes, coach videos on exercises (from Sprint 21), Sonnet import, readiness check-in, leave a coach, delete account, error alerts, automatic tests.
-2. **Social** — report and block, comment replies, post editing, interests and suggestions, sharing from coaching with the athlete's agreement, private media. Left for later: phone alerts (they need the final name and icon), reviewing reports in the app, coaches sharing an athlete's result with their agreement.
+2. **Social** — report and block, comment replies, post editing, interests and suggestions, sharing from coaching with the athlete's agreement, private media. Left for later: phone alerts (they need the final name and icon), coaches sharing an athlete's result with their agreement.
 3. **Selling programs and services** — Sprint 15 plus one-off services, a coach landing page, find-and-apply to a coach, reviews, refunds and sales totals. Built 2026-12-30; needs Stripe settings and a real test-mode run (see Sprint 15).
 4. **Testing + leaderboards** (Sprints 16–17), then the remaining sprints in their existing order.
 
@@ -54,6 +54,14 @@ Not yet: a run against Stripe's real test mode, product images, coupons, tax/GST
 - Purchase → athlete account auto-linked to coach + program auto-assigned
 - Coach sales dashboard (revenue, active clients)
 - Note: existing `programs` and `plans` overlap — storefront sells **plans** (Block Modeler output); the older `programs` system gets retired or folded in
+
+## Admin portal · ✅ built 2026-12-31
+Requested by Henry on 2026-12-31. `/admin`, for accounts listed in `app_admins` only (added by hand in Supabase).
+- **Reports:** keep, remove (hidden, can be put back) or suspend the account. Authors and reporters are told.
+- **People:** find an account by name or email, suspend it or lift the suspension, give a coach a free CoachHub plan.
+- **Sales, errors, overview:** store payments and CoachHub's share, app errors to clear, the last 7 days, and a log of what admins did.
+- **Left out on purpose:** reading messages, training results or check-ins, signing in as someone, deleting accounts, refunds (the coach does those), adding admins.
+- **Suspending doesn't end Stripe subscriptions.** The portal warns when there are any.
 
 ## Sprint 16 — Testing & verified results · ~1.5 sprints
 **Goal:** a coach runs a testing day in CoachHub; results land on athlete profiles with a verification badge and post to the feed.
