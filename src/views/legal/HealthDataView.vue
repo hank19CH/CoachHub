@@ -13,13 +13,14 @@ const sections = [
     'Training notes you write for yourself or share with a coach can hold health details too. A coach you accept can also write training notes about you. We tell coaches to keep those to training and leave out health details, but we do not check them.',
     'Apart from what a coach writes in a training note, session feedback or a message, all of it comes only from you.',
   ] },
-  { heading: 'What it is for', text: ['To show you your own history, and to help a coach you choose plan your training. We do not sell it, use it for ads or send it to AI services.'] },
+  { heading: 'What it is for', text: ['To show you your own history, and to help a coach you choose plan your training. We do not sell it, use it for advertising or send it to AI services. That includes health details you put in a post.'] },
   { heading: 'Who can see it', text: [
     'You. A coach sees it only after you accept them as your coach and also say yes to sharing check-ins with them. A coach can ask, and nothing is shared unless you say yes.',
     'A coach sees questionnaire answers only if you share that set of answers with them. If you save them only for yourself, we do not tell the coach.',
     'A coach sees a document only if you share that document with them. A coach can ask for one and say why, and you can say no.',
     'You see every training note a coach writes about you, as soon as they save it. The coach who wrote it can read it while they coach you. The notes you write yourself are private. If you share your training notes with a coach, that coach can read all of them, past and new, including ones written by you and by your other coaches. A coach can ask, and you can say no.',
     'We keep the date of each request and answer, and the wording you were shown. You can read that record in Settings, under what your coaches see. If a coach asks too often, you can pause their requests there.',
+    'If you put health details in a post, everyone who can see that post sees them, and can copy or pass them on.',
     'Supabase stores it for us. The admin screens of the app do not show check-ins, questionnaire answers, documents or training notes, but the people who run the service can reach the database it is stored in.',
   ] },
   { heading: 'Your choices', text: [
