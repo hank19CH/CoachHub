@@ -2,6 +2,7 @@
 /** Last step before Stripe: what you get, when you pay, and the one thing the coach needs from you. */
 import { computed, ref } from 'vue'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
+import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 import { formatMoney, isRecurring, startCheckout, startWeeks, storeError, type PublicProduct } from '@/services/store'
 
 const props = defineProps<{ product: PublicProduct; username: string; coachName: string }>()
@@ -20,8 +21,8 @@ const terms = computed(() => isRecurring(props.product.kind)
 const next = computed(() => ({
   program: `${props.product.sessions} sessions go on your training calendar straight away.`,
   service: `${props.coachName} gets your order straight away${props.product.turnaround_days ? ` and aims to finish within ${props.product.turnaround_days} days` : ''}. You can message each other here.`,
-  coaching: `You join ${props.coachName}’s roster, and they write your training. They’ll see your results and check-ins.`,
-  squad: `You join the squad, and its sessions go on your calendar. ${props.coachName} will see your results and check-ins.`,
+  coaching: `You join ${props.coachName}’s roster, and they write your training. They’ll see your results in it. You choose what else to share.`,
+  squad: `You join the squad, and its sessions go on your calendar. ${props.coachName} will see your results in them. You choose what else to share.`,
 }[props.product.kind]))
 
 async function pay() {
@@ -43,6 +44,7 @@ async function pay() {
   <BottomSheet :title="product.title" @close="emit('close')">
     <form class="flex flex-col gap-4" @submit.prevent="pay">
       <p class="text-sm text-gray-700">{{ next }}</p>
+      <CoachNotesNotice v-if="product.kind === 'coaching' || product.kind === 'squad'" :coach-name="coachName" />
       <div v-if="product.kind === 'program'">
         <label class="label" for="buy-start">Start the week of</label>
         <select id="buy-start" v-model="startDate" class="input">

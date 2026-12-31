@@ -1,13 +1,17 @@
-/** Who may use the app, from where they live. The database enforces it; see 20270114_where_people_live.sql. */
+/** Who may use the app: where they live and whether they are 18. The database enforces it; see 20270114_where_people_live.sql and 20270120_adults_only.sql. */
 import { supabase } from '@/lib/supabase'
 import type { UserType } from '@/types/database'
 
 const db = supabase as any
 
 export interface Region { code: string; name: string; blocked: boolean }
+/** Empty until they choose */
+export type AgeAnswer = '' | 'adult' | 'under'
 export interface Eligibility {
   status: 'ok' | 'ask' | 'blocked'
   region: string | null
+  /** Empty until they have been asked */
+  adult: boolean | null
   /** Empty until they have a profile */
   user_type: UserType | null
 }
@@ -27,8 +31,8 @@ export async function fetchEligibility(): Promise<Eligibility> {
 }
 
 /** blocked: the account is now locked. refused: there was no profile yet, and the sign-in has been removed. */
-export async function setRegion(code: string): Promise<'ok' | 'blocked' | 'refused'> {
-  const { data, error } = await db.rpc('set_region', { p_region: code })
+export async function setEligibility(region: string, adult: boolean): Promise<'ok' | 'blocked' | 'refused'> {
+  const { data, error } = await db.rpc('set_eligibility', { p_region: region, p_adult: adult })
   if (error) throw error
   return data
 }

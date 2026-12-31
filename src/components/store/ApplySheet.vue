@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
+import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 import { applyToCoach, storeError } from '@/services/store'
 
 /** product: null for coaching in general */
@@ -32,6 +33,8 @@ async function send() {
           ? `For ${product.title}. If ${coachName} accepts, you come back here to pay and start. Applying is free.`
           : `If ${coachName} accepts, you join their roster, and they can see the sessions they set for you. You choose what else to share. Applying is free.` }}
       </p>
+      <!-- With a product, joining happens at payment, and BuySheet says it there -->
+      <CoachNotesNotice v-if="!product" :coach-name="coachName" />
       <div>
         <label class="label" for="apply-message">Tell them about you</label>
         <textarea id="apply-message" v-model="message" rows="6" maxlength="2000" required class="input" placeholder="Your goal, your training now, and how many days a week you can train"></textarea>
