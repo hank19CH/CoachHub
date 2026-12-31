@@ -230,3 +230,14 @@ test('single values', () => {
   assert.equal(parseLabel('Sunrise run'), null)
   assert.equal(parseLabel('Monster walk'), null)
 })
+
+test('sets written with the work are split, and a coach\'s own day labels stay in the session name', () => {
+  const out = run(csv('Day,Session,Drill,Work,Recovery\nMD-4,Strength,4v4 + GKs,6 x 3 min,2 min\n,,Sprint,6 x 20 m,2 min\n,,Rondo,12 min,\n,,Hold,3 x 30-45 sec,\nMonday,Gym,Squat,,\nDay 5,Easy,Jog,20 min,'))
+  const [md, mon, five] = ['MD-4: Strength', 'Gym', 'Easy'].map(n => out.result.blocks[0]!.weeks[0]!.workouts.find(w => w.name === n)!)
+  const [game, sprint, rondo, hold] = md!.exercises
+  assert.deepEqual([game!.sets, game!.duration_seconds, game!.rest_seconds, game!.notes], ['6', 180, 120, undefined])
+  assert.deepEqual([sprint!.sets, sprint!.distance_meters, sprint!.duration_seconds], ['6', 20, undefined])
+  assert.deepEqual([rondo!.sets, rondo!.duration_seconds], [undefined, 720])
+  assert.deepEqual([hold!.sets, hold!.notes], [undefined, 'Work: 3 x 30-45 sec'], 'a range is kept as written')
+  assert.ok(mon && five)
+})

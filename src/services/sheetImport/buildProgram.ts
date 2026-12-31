@@ -318,7 +318,8 @@ export function buildProgram(sheets: Sheet[], match: SheetMatch, opts: BuildOpti
           }
           case 'distance': {
             const v = parseMetres(c, k.unit)
-            if (v === 'unit') needUnit.add(k.index)
+            if (!v && !at('sets') && SETS_OF.test(c.text)) readSetsReps(c.text, ex, notes, t => keep(k, t))
+            else if (v === 'unit') needUnit.add(k.index)
             else {
               if (v) ex.distance_meters = v.metres
               if (!v?.exact) keep(k, bare(c) !== undefined ? `${c.text} ${k.unit}` : c.text)
@@ -329,6 +330,7 @@ export function buildProgram(sheets: Sheet[], match: SheetMatch, opts: BuildOpti
           case 'target_time':
           case 'rest': {
             const v = parseSeconds(c, k.unit)
+            if (k.field === 'duration' && !v && !at('sets') && SETS_OF.test(c.text)) { readSetsReps(c.text, ex, notes, t => keep(k, t)); break }
             if (v === 'unit') { needUnit.add(k.index); break }
             const key = k.field === 'rest' ? 'rest_seconds' : k.field === 'duration' ? 'duration_seconds' : 'target_time_seconds'
             // Work and rest times are stored in whole seconds
@@ -367,6 +369,9 @@ function lastPart(rows: Row[], here: Pick<Row, 'block' | 'week' | 'day' | 'sessi
     if (key(rows[i]!) === key(here) && rows[i]!.exercise.is_section_header) return rows[i]!.exercise.name
   }
 }
+
+/** Sets written with the work, such as "6 x 3 min" or "6 x 20 m" in a Work column */
+const SETS_OF = new RegExp(`^\\d+\\s*[x×✕]\\s*${NUM}\\s*(m|metres?|meters?|km|s|secs?|seconds?|"|mins?|minutes?)$`, 'i')
 
 /** "4x6", "3 x 8-10 @ 70%", "5×30m", "3x30s" */
 function readSetsReps(text: string, ex: ImportExercise, notes: string[], keep: (t: string) => void) {
@@ -447,8 +452,10 @@ function assemble(rows: Row[], opts: BuildOptions, found: Findings): BuildOutput
         const week = block.get(w) ?? block.set(w, new Map()).get(w)!
         const id = `${d}\u0000${r.day}\u0000${r.session}`
         const dayName = isIso(r.day) || !r.day ? '' : /^\d+$/.test(r.day) ? `Day ${r.day}` : r.day
+        // "MD-4" or "Day A" means something to the coach, so it stays in front of the session name
+        const ownLabel = dayName && r.session && !dayNumber(r) && !weekdays(r.day).length ? `${dayName}: ${r.session}` : ''
         const session = week.get(id) ?? week.set(id, {
-          name: r.session || (days.length > 1 ? '' : dayName) || `Session ${week.size + 1}`,
+          name: ownLabel || r.session || (days.length > 1 ? '' : dayName) || `Session ${week.size + 1}`,
           dayOfWeek: d,
           exercises: [],
         }).get(id)!
