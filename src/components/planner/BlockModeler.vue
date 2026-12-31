@@ -138,8 +138,10 @@ function pinCell(week: number, si: number, edited: Prescription) {
   pins.value = { ...pins.value, [week]: sessions }
 }
 
+/** Back to the generated numbers. Lessons a coach added to a week are content, not edits, so they stay. */
 function clearEdits() {
-  pins.value = {}
+  pins.value = Object.fromEntries(Object.entries(pins.value).map(([week, sessions]) =>
+    [week, sessions.map(s => ({ ...s, exercises: s.exercises.map(e => ({ ...e, pinned: false })) }))]))
   cfg.value = { ...cfg.value, overrides: {} }
 }
 

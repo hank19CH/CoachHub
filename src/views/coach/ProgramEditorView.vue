@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { supabase } from '@/lib/supabase'
+import { copyExercises } from '@/utils/sessionItems'
 import type { Program, ProgramWeek, Workout } from '@/types/database'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -193,23 +194,7 @@ async function assignWorkout(workout: Workout) {
     if (exercisesError) throw exercisesError
 
     if (exercises && exercises.length > 0) {
-      const exerciseCopies = exercises.map((ex: any) => ({
-        workout_id: data.id,
-        name: ex.name,
-        description: ex.description,
-        order_index: ex.order_index,
-        sets: ex.sets,
-        reps: ex.reps,
-        weight_kg: ex.weight_kg,
-        duration_seconds: ex.duration_seconds,
-        distance_meters: ex.distance_meters,
-        rpe: ex.rpe,
-        intensity_percent: ex.intensity_percent,
-        target_time_seconds: ex.target_time_seconds,
-        rest_seconds: ex.rest_seconds,
-        notes: ex.notes,
-        video_url: ex.video_url
-      }))
+      const exerciseCopies = copyExercises(exercises, data.id)
 
       const { error: insertError } = await (supabase
         .from('exercises') as any)

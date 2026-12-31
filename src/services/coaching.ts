@@ -42,15 +42,17 @@ export async function getAthleteCompletions(
         *,
         workout:workouts(
           name,
-          description
+          description,
+          lessons:exercises(id, name, order_index)
         )
       ),
       session_feedback(notes),
       exercise_results(
         *,
-        exercise:exercises(name, order_index, sets, reps, weight_kg, duration_seconds, distance_meters, intensity_percent, intensity_prescription, target_time_seconds, tempo, rpe)
+        exercise:exercises(name, is_lesson, order_index, sets, reps, weight_kg, duration_seconds, distance_meters, intensity_percent, intensity_prescription, target_time_seconds, tempo, rpe)
       )
     `)
+    .eq('assignment.workout.lessons.is_lesson', true)
     .in('athlete_id', athleteIds)
     .order('completed_at', { ascending: false })
 
@@ -101,7 +103,7 @@ export async function getAthleteWorkoutHistory(
       ),
       assignment:workout_assignments!workout_completions_assignment_id_fkey(
         *,
-        workout:workouts(*)
+        workout:workouts(*, lessons:exercises(id, name, order_index))
       ),
       session_feedback(notes),
       exercise_results(
@@ -109,6 +111,7 @@ export async function getAthleteWorkoutHistory(
         exercise:exercises(*)
       )
     `)
+    .eq('assignment.workout.lessons.is_lesson', true)
     .eq('athlete_id', athleteId)
     .order('completed_at', { ascending: false })
     .limit(limit)

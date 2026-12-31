@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { defaultLever, formatPrescription, type GeneratedWeek, type Lever, type Session } from '@/services/programEngine'
+import { defaultLever, formatPrescription, refOf, type GeneratedWeek, type Lever, type Session } from '@/services/programEngine'
 
 const props = defineProps<{
   canonical: Session[]
@@ -22,10 +22,10 @@ const groups = computed(() => {
   let hidden = 0
   const out = props.canonical.map((s, si) => {
     const rows = s.exercises.flatMap((ex, ei) => {
-      if (ex.is_section_header) return []
+      if (ex.is_section_header || ex.is_lesson) return []
       const lever = ex.progression?.lever ?? defaultLever(ex)
       if (lever === 'hold' && !showHold.value) { hidden++; return [] }
-      const end = props.lastWeek?.sessions[si]?.exercises[ei]
+      const end = props.lastWeek?.sessions[si]?.exercises.find(e => !e.is_lesson && refOf(s.day_of_week, e) === refOf(s.day_of_week, ex))
       return [{
         ei, name: ex.name, lever,
         from: formatPrescription(ex),

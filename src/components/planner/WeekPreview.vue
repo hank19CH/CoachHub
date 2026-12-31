@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { formatPrescription, type GeneratedWeek, type Prescription, type Session } from '@/services/programEngine'
+import { formatPrescription, refOf, type GeneratedWeek, type Prescription, type Session } from '@/services/programEngine'
 
 const props = defineProps<{
   block: GeneratedWeek[]
@@ -34,9 +34,11 @@ const recoveryNote = computed(() => {
   return ''
 })
 
-function cellState(ex: Prescription, si: number, ei: number) {
+function cellState(ex: Prescription, si: number) {
   if (ex.pinned) return 'pin'
-  const base = props.canonical[si]?.exercises[ei]
+  // Matched by its link to Week 1, because each week can have its own lessons in between
+  const day = props.canonical[si]?.day_of_week ?? 0
+  const base = props.canonical[si]?.exercises.find(e => !e.is_lesson && refOf(day, e) === refOf(day, ex))
   return props.selectedWeek > 1 && base && formatPrescription(ex) !== formatPrescription(base) ? 'chg' : ''
 }
 
@@ -93,6 +95,9 @@ const fieldLabel = (k: string) => FIELDS.find(([f]) => f === k)?.[1] ?? k
       <h4 class="font-display font-semibold text-sm text-gray-900 mb-1">{{ DAYS[s.day_of_week] }} — {{ s.session_name }}</h4>
       <template v-for="(ex, ei) in s.exercises" :key="ei">
         <div v-if="ex.is_section_header" class="pt-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{{ ex.name }}</div>
+        <div v-else-if="ex.is_lesson" class="flex items-center justify-between gap-3 py-1.5 border-b border-dashed border-gray-200 text-sm text-gray-700">
+          <span class="min-w-0">{{ ex.name }}</span><span class="shrink-0 text-gray-500">Lesson, this week only</span>
+        </div>
         <div v-else class="flex items-center justify-between gap-3 py-1.5 border-b border-dashed border-gray-200">
           <span class="text-sm text-gray-700 min-w-0">{{ ex.name }}</span>
           <button
@@ -101,10 +106,10 @@ const fieldLabel = (k: string) => FIELDS.find(([f]) => f === k)?.[1] ?? k
             :title="selectedWeek === 1 ? 'Week 1 is the canonical week — edit it in the week editor' : 'Edit this prescription'"
             :class="[
               'shrink-0 font-display text-sm whitespace-nowrap px-1.5 py-0.5 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
-              cellState(ex, si, ei) === 'pin' ? 'bg-amber-50 text-amber-800'
-                : cellState(ex, si, ei) === 'chg' ? 'bg-summit-50 text-summit-800' : 'text-gray-900',
+              cellState(ex, si) === 'pin' ? 'bg-amber-50 text-amber-800'
+                : cellState(ex, si) === 'chg' ? 'bg-summit-50 text-summit-800' : 'text-gray-900',
               selectedWeek === 1 ? 'cursor-default' : 'cursor-pointer hover:ring-1 hover:ring-summit-300',
-              (week?.target.isDeload || week?.target.isTaper) && cellState(ex, si, ei) === 'chg' ? 'opacity-80' : '',
+              (week?.target.isDeload || week?.target.isTaper) && cellState(ex, si) === 'chg' ? 'opacity-80' : '',
             ]"
             @click="edit(si, ei, ex)"
           >

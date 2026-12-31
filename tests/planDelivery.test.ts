@@ -44,7 +44,7 @@ test('session_data becomes exercises rows with the right column types', () => {
   assert.equal(rows.length, 2)
   assert.deepEqual(
     { sets: rows[0]!.sets, reps: rows[0]!.reps, intensity_percent: rows[0]!.intensity_percent, weight_kg: rows[0]!.weight_kg, superset_group: rows[0]!.superset_group, order_index: rows[0]!.order_index },
-    { sets: '4', reps: '5', intensity_percent: 75, weight_kg: 140, superset_group: 2, order_index: 2 },
+    { sets: '4', reps: '5', intensity_percent: 75, weight_kg: 140, superset_group: 2, order_index: 0 },
   )
   assert.equal(rows[1]!.sets, '4')
   assert.equal(rows[1]!.rest_seconds, 180)

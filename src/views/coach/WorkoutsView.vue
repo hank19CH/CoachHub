@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { supabase } from '@/lib/supabase'
+import { copyExercises } from '@/utils/sessionItems'
 import type { Workout } from '@/types/database'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import Toast from '@/components/ui/Toast.vue'
@@ -240,23 +241,7 @@ async function duplicateWorkout(workout: Workout) {
 
     // Copy exercises to new workout
     if (exercises && exercises.length > 0) {
-      const exerciseCopies = exercises.map((ex: any) => ({
-        workout_id: newWorkout.id,
-        name: ex.name,
-        description: ex.description,
-        order_index: ex.order_index,
-        sets: ex.sets,
-        reps: ex.reps,
-        weight_kg: ex.weight_kg,
-        duration_seconds: ex.duration_seconds,
-        distance_meters: ex.distance_meters,
-        rpe: ex.rpe,
-        intensity_percent: ex.intensity_percent,
-        target_time_seconds: ex.target_time_seconds,
-        rest_seconds: ex.rest_seconds,
-        notes: ex.notes,
-        video_url: ex.video_url
-      }))
+      const exerciseCopies = copyExercises(exercises, newWorkout.id)
 
       const { error: insertError } = await (supabase
         .from('exercises')

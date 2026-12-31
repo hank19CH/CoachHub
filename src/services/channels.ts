@@ -76,7 +76,7 @@ const intensity = (ex: Prescription) => num(ex.intensity_percent) ?? num(ex.load
 /** Exercise → channel. `ex.channel` (coach override) always wins. */
 export function classifyChannel(ex: Prescription): Channel {
   if (typeof ex.channel === 'string' && ex.channel in CHANNELS) return ex.channel as Channel
-  if (ex.is_section_header) return 'other'
+  if (ex.is_section_header || ex.is_lesson) return 'other'
   const cat = (ex.category ?? '').toLowerCase()
   const pct = intensity(ex)
   if (['warm_up', 'warmup', 'mobility', 'cooldown', 'drill', 'technique'].includes(cat)) return 'other'

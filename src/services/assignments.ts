@@ -55,6 +55,8 @@ export interface Exercise {
   tempo?: string | null
   superset_group?: number | null
   is_section_header?: boolean
+  /** A video or short lesson to tick off, not an exercise */
+  is_lesson?: boolean
 }
 
 // ─── Workout Completion Types ───────────────────────────────────────────────

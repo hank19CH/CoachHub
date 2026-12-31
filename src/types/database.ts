@@ -592,6 +592,7 @@ export interface Database {
           tempo: string | null
           superset_group: number | null
           is_section_header: boolean
+          is_lesson: boolean
         }
         Insert: {
           id?: string
@@ -617,6 +618,7 @@ export interface Database {
           tempo?: string | null
           superset_group?: number | null
           is_section_header?: boolean
+          is_lesson?: boolean
         }
         Update: {
           name?: string
@@ -640,6 +642,7 @@ export interface Database {
           tempo?: string | null
           superset_group?: number | null
           is_section_header?: boolean
+          is_lesson?: boolean
         }
       }
       workout_assignments: {
