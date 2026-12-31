@@ -29,7 +29,7 @@ onMounted(load)
   <div>
     <label for="region" class="label">Where do you live?</label>
     <select id="region" v-model="code" class="input" required aria-describedby="region-help">
-      <option value="" disabled>Choose your state</option>
+      <option value="" disabled>Choose your US state, or outside the US</option>
       <option v-for="r in regions" :key="r.code" :value="r.code">{{ r.name }}</option>
     </select>
     <p v-if="failed" role="alert" class="error-text">
@@ -38,6 +38,6 @@ onMounted(load)
     <p v-else-if="blocked && !existing" id="region-help" role="alert" class="mt-2 p-3 bg-peak-50 border border-peak-200 rounded-xl text-sm text-gray-800">
       Sorry, CoachHub isn't available to people who live in {{ picked?.name }}. No account is made, and nothing you enter here is kept.
     </p>
-    <p v-else id="region-help" class="helper-text">Your home state, even if you're away right now. It isn't shown to anyone.</p>
+    <p v-else id="region-help" class="helper-text">Where your home is, even if you're away right now. It isn't shown to anyone.</p>
   </div>
 </template>

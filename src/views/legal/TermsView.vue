@@ -17,7 +17,7 @@ onMounted(async () => {
 const sections = computed(() => [
   { heading: 'The agreement', text: [
     `These terms are between you and ${legal.operator || `the operator of ${legal.appName}`}. By creating an account you agree to them.`,
-    'If you are under 18, a parent or guardian must agree for you.',
+    'You must be 18 or over. We ask when you join, and you agree to answer truthfully. If you are a coach, invite only athletes who are 18 or over. If you tell us you are under 18, or we learn that you are, we lock the account and may delete it.',
   ] },
   { heading: 'Where you can use it', text: [
     `${legal.appName} is not available to people who live in these places: ${blocked.value.join(', ') || 'see the list when you sign up'}. We ask where you live when you join and once a year, and you agree to answer truthfully.`,

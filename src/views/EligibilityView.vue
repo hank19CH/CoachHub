@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * Where someone lives. Asked of accounts that haven't said, once a year, and when they change it in Settings.
- * An account in a state we don't serve is locked, and this page is all it can open: cancel, delete, or
- * correct a wrong answer. Another entry question, such as age, would go in the same form.
+ * Where someone lives and whether they are 18. Asked of accounts that haven't said, once a year, and when they
+ * change where they live in Settings. An account in a state we don't serve, or of someone under 18, is locked,
+ * and this page is all it can open: cancel, delete, or correct a wrong answer.
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
-import { fetchRunningSubscriptions, setRegion, type RunningSubscriptions } from '@/services/eligibility'
+import { fetchRunningSubscriptions, setEligibility, type AgeAnswer, type RunningSubscriptions } from '@/services/eligibility'
 import { cancelSubscription, shortDate } from '@/services/store'
 import { createPortalSession } from '@/services/billing'
 import RegionSelect from '@/components/auth/RegionSelect.vue'
+import AgeSelect from '@/components/auth/AgeSelect.vue'
 import DeleteAccount from '@/components/settings/DeleteAccount.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 
@@ -21,6 +22,8 @@ const authStore = useAuthStore()
 
 const region = ref(authStore.eligibility?.region ?? '')
 const regionBlocked = ref(false)
+const saved = authStore.eligibility?.adult
+const age = ref<AgeAnswer>(saved ? 'adult' : saved === false ? 'under' : '')
 const correcting = ref(false)
 const confirming = ref(false)
 const refused = ref(false)
@@ -29,6 +32,7 @@ const error = ref('')
 const subscriptions = ref<RunningSubscriptions | null>(null)
 
 const locked = computed(() => authStore.eligibility?.status === 'blocked')
+const underage = computed(() => authStore.eligibility?.adult === false)
 const changing = computed(() => authStore.eligibility?.status === 'ok')
 const hasProfile = computed(() => !!authStore.eligibility?.user_type)
 const isCoach = computed(() => authStore.eligibility?.user_type === 'coach')
@@ -44,7 +48,7 @@ async function loadSubscriptions() {
 watch(locked, now => { if (now) loadSubscriptions() }, { immediate: true })
 
 function submit() {
-  if (regionBlocked.value && hasProfile.value) confirming.value = true
+  if ((regionBlocked.value || age.value === 'under') && hasProfile.value) confirming.value = true
   else save()
 }
 
@@ -52,7 +56,7 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    const result = await setRegion(region.value)
+    const result = await setEligibility(region.value, age.value === 'adult')
     if (result === 'refused') {
       refused.value = true
       await supabase.auth.signOut({ scope: 'local' }) // the sign-in no longer exists
@@ -67,7 +71,7 @@ async function save() {
       router.replace(invited ? '/onboarding' : (route.query.redirect as string) || (changing.value ? '/settings' : '/'))
     }
   } catch (e) {
-    console.error('Error saving where you live:', e)
+    console.error('Error saving where you live and your age:', e)
     error.value = 'Your answer was not saved. Check your connection and try again.'
   } finally {
     busy.value = false
@@ -108,15 +112,15 @@ async function signOut() {
 <template>
   <div class="bg-white rounded-2xl shadow-elevated p-6">
     <template v-if="refused">
-      <h2 class="font-display text-2xl font-bold text-gray-900">CoachHub isn't available where you live</h2>
-      <p class="mt-2 text-gray-700">No account was made and nothing you entered was kept.</p>
+      <h2 class="font-display text-2xl font-bold text-gray-900">You can't use CoachHub</h2>
+      <p class="mt-2 text-gray-700">{{ age === 'under' ? 'You need to be 18 or over.' : 'It isn’t available where you live.' }} No account was made and nothing you entered was kept.</p>
       <router-link to="/login" class="btn-secondary w-full mt-5">Back to the start</router-link>
     </template>
 
     <template v-else-if="locked && !correcting">
       <h2 class="font-display text-2xl font-bold text-gray-900">Your account is locked</h2>
       <p class="mt-2 text-gray-700">
-        CoachHub isn't available to people who live in your state. Your profile is hidden,
+        {{ underage ? 'You need to be 18 or over to use CoachHub.' : 'CoachHub isn’t available to people who live in your state.' }} Your profile is hidden,
         {{ isCoach ? 'you can’t coach here,' : 'coaches can’t see your training,' }} and nothing new is saved.
       </p>
       <p class="mt-2 text-gray-700">Please delete your account. We may delete it for you 30 days after it was locked.</p>
@@ -141,18 +145,19 @@ async function signOut() {
       <p v-if="error" role="alert" class="error-text">{{ error }}</p>
 
       <div class="mt-5"><DeleteAccount :is-coach="isCoach" /></div>
-      <button class="block w-full text-left p-3 rounded-xl hover:bg-gray-50" @click="correcting = true">I picked the wrong state</button>
+      <button class="block w-full text-left p-3 rounded-xl hover:bg-gray-50" @click="correcting = true">I gave a wrong answer</button>
       <button class="block w-full text-left p-3 rounded-xl hover:bg-gray-50" @click="signOut">Sign out</button>
     </template>
 
     <form v-else class="space-y-4" @submit.prevent="submit">
       <div>
-        <h2 class="font-display text-2xl font-bold text-gray-900">{{ changing || correcting ? 'Where you live' : 'One question first' }}</h2>
-        <p class="mt-1 text-gray-700">CoachHub isn't available in every US state, so we ask everyone, once a year.</p>
+        <h2 class="font-display text-2xl font-bold text-gray-900">{{ changing ? 'Where you live' : correcting ? 'Your answers' : 'Two questions first' }}</h2>
+        <p class="mt-1 text-gray-700">CoachHub is for adults and isn't available in every US state, so we ask everyone, once a year.</p>
       </div>
       <RegionSelect v-model="region" v-model:blocked="regionBlocked" :existing="hasProfile" />
+      <AgeSelect v-if="!changing" v-model="age" :existing="hasProfile" />
       <p v-if="error" role="alert" class="error-text">{{ error }}</p>
-      <button type="submit" class="btn-primary w-full" :disabled="!region || busy">{{ busy ? 'Saving...' : 'Save' }}</button>
+      <button type="submit" class="btn-primary w-full" :disabled="!region || !age || busy">{{ busy ? 'Saving...' : 'Save' }}</button>
       <button v-if="correcting" type="button" class="btn-secondary w-full" @click="correcting = false">Back</button>
       <router-link v-else-if="changing" to="/settings" class="btn-secondary w-full">Back</router-link>
       <button v-else type="button" class="w-full text-sm text-gray-600 min-h-[44px]" @click="signOut">Sign out</button>
@@ -161,8 +166,8 @@ async function signOut() {
     <ConfirmDialog
       :open="confirming"
       title="This locks your account"
-      :message="`CoachHub isn't available to people who live there. Your profile is hidden straight away and ${isCoach ? 'your athletes are told your account is closed' : 'your coaches are told your account is closed and lose access to your results'}. You can then cancel subscriptions and delete the account.`"
-      confirm-text="Yes, I live there"
+      :message="`${age === 'under' ? 'You need to be 18 or over to use CoachHub.' : 'CoachHub isn\'t available to people who live there.'} Your profile is hidden straight away and ${isCoach ? 'your athletes are told your account is closed' : 'your coaches are told your account is closed and lose access to your results'}. You can then cancel subscriptions and delete the account.`"
+      :confirm-text="age === 'under' ? 'Yes, I am under 18' : 'Yes, I live there'"
       :loading="busy"
       @confirm="save"
       @cancel="confirming = false"

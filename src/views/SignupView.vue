@@ -7,6 +7,8 @@ import CoachNotesNotice from '@/components/ui/CoachNotesNotice.vue'
 import { takeReturnTo } from '@/services/store'
 import type { UserType } from '@/types/database'
 import RegionSelect from '@/components/auth/RegionSelect.vue'
+import AgeSelect from '@/components/auth/AgeSelect.vue'
+import type { AgeAnswer } from '@/services/eligibility'
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton.vue'
 
 const router = useRouter()
@@ -24,6 +26,7 @@ const displayName = ref('')
 const username = ref('')
 const region = ref('')
 const regionBlocked = ref(false)
+const age = ref<AgeAnswer>('')
 const showPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
@@ -68,7 +71,8 @@ const canSubmit = computed(() => {
     displayName.value &&
     username.value.length >= 3 &&
     region.value &&
-    !regionBlocked.value
+    !regionBlocked.value &&
+    age.value === 'adult'
   )
 })
 
@@ -118,7 +122,8 @@ async function handleSubmit() {
     userType.value,
     displayName.value,
     username.value,
-    region.value
+    region.value,
+    age.value === 'adult'
   )
 
   if (result.success) {
@@ -240,6 +245,7 @@ async function handleSubmit() {
         </div>
 
         <RegionSelect v-model="region" v-model:blocked="regionBlocked" />
+        <AgeSelect v-model="age" />
 
         <!-- Display Name -->
         <div>

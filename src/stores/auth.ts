@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import type { User, Session } from '@supabase/supabase-js'
 import type { Profile, UserType, ProfileInsert } from '@/types/database'
 import type { CoachSubscription } from '@/services/billing'
-import { fetchEligibility, setRegion, type Eligibility } from '@/services/eligibility'
+import { fetchEligibility, setEligibility, type Eligibility } from '@/services/eligibility'
 
 export const useAuthStore = defineStore('auth', () => {
   // State
@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isBetaUser = computed(() => coachSubscription.value?.is_beta_user ?? false)
   const athleteLimit = computed(() => coachSubscription.value?.athlete_limit ?? 3)
 
-  /** Hasn't said where they live, or lives somewhere we don't serve → /where-you-live */
+  /** Hasn't said where they live and that they are 18, or is someone we can't serve → /where-you-live */
   const notEligible = computed(() => !!user.value && !!eligibility.value && eligibility.value.status !== 'ok')
 
   // Sprint 14.5 — Onboarding. Signed in without a profile (e.g. first Google sign-in) or a
@@ -170,7 +170,8 @@ export const useAuthStore = defineStore('auth', () => {
     userType: UserType,
     displayName: string,
     username: string,
-    region: string
+    region: string,
+    adult: boolean
   ) {
     try {
       authenticating = true
@@ -198,9 +199,9 @@ export const useAuthStore = defineStore('auth', () => {
       // Wait a moment for the session to be established
       await new Promise(resolve => setTimeout(resolve, 1000))
 
-      if ((await setRegion(region)) !== 'ok') {
+      if ((await setEligibility(region, adult)) !== 'ok') {
         await supabase.auth.signOut({ scope: 'local' })
-        throw new Error('CoachHub isn’t available where you live. Nothing you entered was kept.')
+        throw new Error('You can’t use CoachHub because of your age or where you live. Nothing you entered was kept.')
       }
       await insertProfileRows(authData.user.id, userType, displayName, username)
 
