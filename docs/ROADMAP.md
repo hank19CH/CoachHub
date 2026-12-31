@@ -10,6 +10,7 @@ Set by Henry on 2026-12-30. The sprints below keep their scope; this decides wha
 1. **Coach and athlete use** — finish Sprint 14.5, plus: coach feedback visible to athletes, coach videos on exercises (from Sprint 21), Sonnet import, readiness check-in, leave a coach, delete account, error alerts, automatic tests.
 2. **Social** — report and block, comment replies, post editing, interests and suggestions, sharing from coaching with the athlete's agreement, private media. Left for later: phone alerts (they need the final name and icon), coaches sharing an athlete's result with their agreement.
 3. **Selling programs and services** — Sprint 15 plus one-off services, a coach landing page, find-and-apply to a coach, reviews, refunds and sales totals. Built 2026-12-30; needs Stripe settings and a real test-mode run (see Sprint 15).
+   **Dashboards** (asked for by Henry on 2026-12-31, alongside rounds 1–3) — a private dashboard each for athletes (today; progress with trends, bests, check-in history) and coaches (who needs attention, today's numbers, applications). The profile stays separate and shows only the stats its owner picks.
 4. **Testing + leaderboards** (Sprints 16–17), then the remaining sprints in their existing order.
 
 **Soft launch** (not live yet; existing data is test data): Henry → 3–5 friend coaches after round 1 → coaches they recommend after round 2 → first 50 coaches after round 3. Details and proposed targets: [build and launch plan](https://claude.ai/artifact/PgbQFpCbPD4Gy6DoUqs8PA).

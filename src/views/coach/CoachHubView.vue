@@ -104,7 +104,7 @@ const tools: ToolSection[] = [
     items: [
       {
         name: 'Dashboard',
-        description: 'Monitor athlete activity',
+        description: 'Who needs you, check-ins & results',
         path: '/coach/dashboard',
         icon: 'trending-up',
         color: 'bg-emerald-500'

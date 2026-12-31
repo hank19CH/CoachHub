@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isoDate } from '@/utils/dates'
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { assignmentsService } from '@/services/assignments'
 import type { Assignment } from '@/services/assignments'
@@ -12,16 +12,23 @@ import ReadinessCheckIn from '@/components/athlete/ReadinessCheckIn.vue'
 import RecentResults from '@/components/athlete/RecentResults.vue'
 import ShareMoments from '@/components/social/ShareMoments.vue'
 import ProgressStats from '@/components/athlete/ProgressStats.vue'
+import TrainingTrends from '@/components/progress/TrainingTrends.vue'
+import CheckInHistory from '@/components/progress/CheckInHistory.vue'
+import PersonalBests from '@/components/progress/PersonalBests.vue'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+
+// In the address, so links can open the progress view and Back works
+const view = computed(() => (route.query.view === 'progress' ? 'progress' : 'today'))
+const views = [{ id: 'today', label: 'Today' }, { id: 'progress', label: 'Progress' }]
 
 // State
 const selectedDate = ref<string>(isoDate(new Date()))
 const assignments = ref<Assignment[]>([])
 const upcomingAssignments = ref<Assignment[]>([])
 const missedAssignments = ref<Assignment[]>([])
-const stats = ref<any>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const selectedAssignment = ref<Assignment | null>(null)
@@ -83,17 +90,6 @@ async function loadUpcoming() {
   }
 }
 
-async function loadStats() {
-  if (!authStore.user?.id) return
-
-  try {
-    const data = await assignmentsService.getAssignmentStats(authStore.user.id)
-    stats.value = data
-  } catch (err) {
-    console.error('Failed to load stats:', err)
-  }
-}
-
 function previousDay() {
   const date = new Date(selectedDate.value + 'T00:00:00')
   date.setDate(date.getDate() - 1)
@@ -144,7 +140,6 @@ watch(selectedDate, () => {
 onMounted(() => {
   loadAssignments()
   loadUpcoming()
-  loadStats()
 })
 </script>
 
@@ -158,10 +153,24 @@ onMounted(() => {
           <h1 class="text-3xl font-bold text-gray-900">
             {{ greeting }}, {{ authStore.profile?.display_name?.split(' ')[0] || 'Athlete' }}!
           </h1>
-          <p class="text-gray-600 mt-1">Here's your training.</p>
+          <p class="text-gray-600 mt-1">Your dashboard. Only you and your coach see this.</p>
         </div>
 
+        <nav class="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl" aria-label="Dashboard views">
+          <router-link
+            v-for="v in views"
+            :key="v.id"
+            :to="{ query: v.id === 'today' ? {} : { view: v.id } }"
+            class="min-h-[44px] flex items-center justify-center rounded-lg text-sm font-semibold"
+            :class="view === v.id ? 'bg-white text-summit-800 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+            :aria-current="view === v.id ? 'page' : undefined"
+          >
+            {{ v.label }}
+          </router-link>
+        </nav>
+
         <!-- Date Navigation -->
+        <div v-if="view === 'today'" class="mt-6">
         <div class="flex items-center gap-3">
           <button
             @click="previousDay"
@@ -197,11 +206,19 @@ onMounted(() => {
         </div>
 
         <p class="text-gray-600 mt-3">{{ formattedDate }}</p>
+        </div>
       </div>
     </div>
 
+    <div v-if="view === 'progress'" class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <ProgressStats />
+      <TrainingTrends :athlete-id="authStore.user!.id" own />
+      <PersonalBests :athlete-id="authStore.user!.id" own />
+      <CheckInHistory :athlete-id="authStore.user!.id" own />
+    </div>
+
     <!-- Main Content -->
-    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div v-else class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <ReadinessCheckIn v-if="isToday" class="mb-8" />
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center items-center py-20">
@@ -274,8 +291,6 @@ onMounted(() => {
         </section>
         <ShareMoments class="mt-12" />
         <RecentResults class="mt-12" />
-        <!-- After the training itself, so today's session is on the first screen -->
-        <ProgressStats class="mt-12" />
       </template>
     </div>
 

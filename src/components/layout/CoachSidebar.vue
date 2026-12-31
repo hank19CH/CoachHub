@@ -8,6 +8,7 @@ const authStore = useAuthStore()
 
 const coachNavItems = [
   { icon: 'hub', label: 'Hub', route: '/coach/hub' },
+  { icon: 'dashboard', label: 'Dashboard', route: '/coach/dashboard' },
   { icon: 'planner', label: 'Planner', route: '/coach/planner' },
   { icon: 'workouts', label: 'Workouts', route: '/coach/workouts' },
   { icon: 'athletes', label: 'Athletes', route: '/coach/athletes' },
@@ -63,6 +64,10 @@ const avatarUrl = computed(() => authStore.avatarUrl)
         <!-- Hub -->
         <svg v-if="item.icon === 'hub'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+        </svg>
+        <!-- Dashboard -->
+        <svg v-else-if="item.icon === 'dashboard'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
         </svg>
         <!-- Planner -->
         <svg v-else-if="item.icon === 'planner'" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

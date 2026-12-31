@@ -107,6 +107,7 @@ Central user identity table. FK from `auth.users.id`.
 | user_type | `user_type` | NO | — | coach / athlete / follower |
 | is_private | `boolean` | YES | `false` | |
 | sport_ids | `uuid[]` | YES | `'{}'` | Array of sport references |
+| shown_stats | `text[]` | NO | `'{}'` | Stats the owner shows on their profile, max 6. Read values with `get_profile_stats(account)` |
 | created_at | `timestamptz` | YES | `now()` | |
 | updated_at | `timestamptz` | YES | `now()` | |
 

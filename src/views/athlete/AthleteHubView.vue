@@ -37,8 +37,8 @@ const tools: ToolSection[] = [
     category: 'Training',
     items: [
       {
-        name: 'Training',
-        description: 'Your workouts & training plan',
+        name: 'Dashboard',
+        description: "Today's training & your progress",
         path: '/athlete/dashboard',
         icon: 'lightning',
         color: 'bg-valencia-600'
@@ -94,7 +94,7 @@ const tools: ToolSection[] = [
 
 // First-visit tour (Sprint 14.5)
 const tourSteps: TourStep[] = [
-  { target: '[data-tour="tool-/athlete/dashboard"]', title: 'Your training', body: "Today's session from your coach is here. Tap Start and log your sets as you go." },
+  { target: '[data-tour="tool-/athlete/dashboard"]', title: 'Your dashboard', body: "Today's session from your coach is here, and your progress builds up beside it." },
   { target: '[data-tour="tool-/athlete/teams"]', title: 'Your teams', body: 'Your squads and groups — see who you train with.' },
   { target: '[data-tour="tool-/create"]', title: 'Share your wins', body: 'Post a session or a PB to your feed. Your teammates and followers will see it.' },
 ]

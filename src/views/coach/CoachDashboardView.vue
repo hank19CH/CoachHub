@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { getAthleteCompletions } from '@/services/coaching'
 import { fetchCoachAthletes } from '@/services/athletes'
+import CoachOverview from '@/components/coach/CoachOverview.vue'
 import ReadinessToday from '@/components/coach/ReadinessToday.vue'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import ComplianceMetrics from '@/components/coach/ComplianceMetrics.vue'
@@ -66,24 +67,19 @@ const summaryStats = computed(() => {
   <div class="max-w-2xl mx-auto px-4 py-6">
     <!-- Header -->
     <div class="border-b border-gray-200 pb-4">
-      <h1 class="text-2xl font-bold text-gray-900">Athlete Activity</h1>
-      <p class="text-gray-600 mt-1 text-sm">Monitor workout completions and provide feedback</p>
+      <h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
+      <p class="text-gray-600 mt-1 text-sm">Your athletes today. Only you see this.</p>
     </div>
 
-    <!-- Summary Stats -->
-    <ComplianceMetrics
-      v-if="summaryStats"
-      :stats="summaryStats"
-      class="mt-6"
-    />
+    <CoachOverview class="mt-6" />
 
     <ReadinessToday class="mt-6" />
 
     <!-- Athlete Progress Summary -->
     <AthleteProgressSummary class="mt-6" />
 
-    <!-- Filters -->
-    <div class="mt-6 flex gap-3">
+    <h2 class="mt-8 text-lg font-semibold text-gray-900">Finished sessions</h2>
+    <div class="mt-3 flex gap-3">
       <select
         v-model="selectedAthlete"
         @change="fetchCompletions"
@@ -110,6 +106,8 @@ const summaryStats = computed(() => {
         <option :value="null">All Time</option>
       </select>
     </div>
+
+    <ComplianceMetrics v-if="summaryStats" :stats="summaryStats" class="mt-3" />
 
     <!-- Loading -->
     <div v-if="loading" class="mt-8 text-center py-12">

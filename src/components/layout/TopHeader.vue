@@ -77,10 +77,10 @@ onMounted(async () => {
           </svg>
         </router-link>
 
-        <!-- Athletes have this in the phone bottom nav; coaches (slim) only get it here -->
+        <!-- Followers have this in the phone bottom nav; coaches and athletes only get it here -->
         <router-link
           to="/notifications"
-          :class="slim ? 'flex' : 'hidden sm:flex'"
+          :class="authStore.isFollower ? 'hidden sm:flex' : 'flex'"
           class="p-2 rounded-full hover:bg-gray-100 transition-colors relative"
           aria-label="Notifications"
         >
