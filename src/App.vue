@@ -40,7 +40,7 @@ watch(
 
 // Initialize notifications when user is authenticated
 watch(
-  () => authStore.user,
+  () => authStore.eligibility?.status === 'ok' ? authStore.user : null,
   (user) => {
     if (user) {
       notificationsStore.fetchNotifications()

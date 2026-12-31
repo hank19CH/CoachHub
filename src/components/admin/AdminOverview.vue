@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
-import { actionLabel, type Overview } from '@/services/admin'
+import { reportError } from '@/utils/errorReporting'
+import { actionLabel, listLocked, type LockedAccount, type Overview } from '@/services/admin'
 
 const props = defineProps<{ overview: Overview }>()
+
+const locked = ref<LockedAccount[]>([])
+onMounted(async () => {
+  try { locked.value = await listLocked() } catch (e) { reportError(e, 'locked accounts') }
+})
 
 const people = computed(() => props.overview.coaches + props.overview.athletes + props.overview.followers)
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -38,6 +44,17 @@ const ago = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true 
           <router-link :to="t.to" class="flex items-center justify-between gap-3 min-h-[52px] px-4 rounded-xl bg-red-50 text-red-900 font-semibold hover:bg-red-100">
             {{ t.text }}<span class="text-sm underline">Open</span>
           </router-link>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="locked.length" aria-labelledby="locked-h" class="bg-white rounded-2xl border border-gray-200 p-5">
+      <h2 id="locked-h" class="text-lg text-gray-900">Locked because of where they live</h2>
+      <p class="text-sm text-gray-600 mb-2">Their information is still stored. The terms let you delete it after 30 days.</p>
+      <ul class="divide-y divide-gray-100">
+        <li v-for="p in locked" :key="p.id" class="flex justify-between gap-3 py-2 text-sm">
+          <span class="min-w-0 truncate text-gray-900">{{ p.display_name }} <span class="text-gray-600">@{{ p.username }}</span></span>
+          <span class="flex-shrink-0 text-gray-600">{{ ago(p.since) }}</span>
         </li>
       </ul>
     </section>

@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import type { User, Session } from '@supabase/supabase-js'
 import type { Profile, UserType, ProfileInsert } from '@/types/database'
 import type { CoachSubscription } from '@/services/billing'
+import { fetchEligibility, setRegion, type Eligibility } from '@/services/eligibility'
 
 export const useAuthStore = defineStore('auth', () => {
   // State
@@ -15,6 +16,8 @@ export const useAuthStore = defineStore('auth', () => {
   const coachSubscription = ref<CoachSubscription | null>(null)
   const sessionExpired = ref(false)
   const isAdmin = ref(false)
+  // Whether this person may use the app, from where they live. Empty until known. The database enforces it (20270114).
+  const eligibility = ref<Eligibility | null>(null)
 
   // Getters
   const isAuthenticated = computed(() => !!user.value)
@@ -32,6 +35,9 @@ export const useAuthStore = defineStore('auth', () => {
   )
   const isBetaUser = computed(() => coachSubscription.value?.is_beta_user ?? false)
   const athleteLimit = computed(() => coachSubscription.value?.athlete_limit ?? 3)
+
+  /** Hasn't said where they live, or lives somewhere we don't serve → /where-you-live */
+  const notEligible = computed(() => !!user.value && !!eligibility.value && eligibility.value.status !== 'ok')
 
   // Sprint 14.5 — Onboarding. Signed in without a profile (e.g. first Google sign-in) or a
   // coach/athlete who hasn't finished the flow → /onboarding.
@@ -74,12 +80,14 @@ export const useAuthStore = defineStore('auth', () => {
           await fetchProfile()
         } else if (event === 'SIGNED_OUT') {
           profile.value = null
+          eligibility.value = null
           coachSubscription.value = null
         } else if (event === 'TOKEN_REFRESHED' && !newSession) {
           // Token refresh failed — session is dead
           sessionExpired.value = true
           user.value = null
           profile.value = null
+          eligibility.value = null
           session.value = null
         }
       })
@@ -95,11 +103,16 @@ export const useAuthStore = defineStore('auth', () => {
     if (!user.value) return
 
     try {
-      const { data, error: fetchError } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.value.id)
-        .single()
+      const [allowed, { data, error: fetchError }] = await Promise.all([
+        fetchEligibility(),
+        supabase.from('profiles').select('*').eq('id', user.value.id).single(),
+      ])
+      eligibility.value = allowed
+      // The database refuses everything else until they have answered
+      if (allowed.status !== 'ok') {
+        profile.value = null
+        return
+      }
 
       if (fetchError) {
         // Profile doesn't exist yet - this is okay for new users
@@ -156,7 +169,8 @@ export const useAuthStore = defineStore('auth', () => {
     password: string,
     userType: UserType,
     displayName: string,
-    username: string
+    username: string,
+    region: string
   ) {
     try {
       authenticating = true
@@ -184,6 +198,10 @@ export const useAuthStore = defineStore('auth', () => {
       // Wait a moment for the session to be established
       await new Promise(resolve => setTimeout(resolve, 1000))
 
+      if ((await setRegion(region)) !== 'ok') {
+        await supabase.auth.signOut({ scope: 'local' })
+        throw new Error('CoachHub isn’t available where you live. Nothing you entered was kept.')
+      }
       await insertProfileRows(authData.user.id, userType, displayName, username)
 
       // Fetch the created profile
@@ -329,6 +347,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       user.value = null
       profile.value = null
+      eligibility.value = null
       session.value = null
 
       return { success: true }
@@ -376,7 +395,9 @@ export const useAuthStore = defineStore('auth', () => {
     coachSubscription,
     sessionExpired,
     isAdmin,
+    eligibility,
     // Getters
+    notEligible,
     isAuthenticated,
     isCoach,
     isAthlete,
