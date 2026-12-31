@@ -11,6 +11,7 @@ const sections = [
     'Whether you are 18 or over, and when you told us. We do not ask for your date of birth. Nobody else sees it in the app.',
     'Your training: plans, sessions, results, personal bests, goals, session notes, training notes, coach feedback and daily check-ins. Check-ins cover how ready you feel, sleep, energy, soreness and stress, so we treat them as health information and keep none until you agree. Answers to a coach\'s questionnaire are treated the same way and kept only if you save them. Documents you save under My documents are treated the same way too, and so are training notes you write yourself. The Health information page, linked at the bottom of the sign-in page and in Settings, has the details.',
     'What you share: posts, photos, videos, comments, likes, follows and messages.',
+    'If you are a coach, the notes in your notebook.',
     'What you buy and sell: orders, amounts, applications to coaches, answers you give a coach when you buy, and reviews.',
   ] },
   { heading: 'Who can see it', text: [
@@ -19,17 +20,18 @@ const sections = [
     'Your check-ins, your other personal bests, your events and goals, and your training notes are shared with a coach only if you say yes to that coach. A coach can ask, and you can pause their requests. We keep the date of each request and answer, the wording you were shown, and any pause you set, which that coach can see. You can stop sharing at any time in Settings.',
     'Questionnaire answers are private to you unless you share that set with a coach. You can stop sharing or delete them at any time under Questionnaires. Documents work the same way, one at a time, under My documents.',
     'You see every training note a coach writes about you, and you can delete it. That coach can read it while they coach you. Notes you write are private. If you share your training notes with a coach, they can read all of them, yours and the ones your other coaches wrote, until you stop.',
+    'Only the coach who wrote it can open a notebook note in the app. We tell coaches to keep notes about an athlete in that athlete\'s training notes, where the athlete sees them, but we do not check.',
     'If you leave a coach, or they remove you, they lose access to your results and everything you shared straight away. They can still see the sessions they wrote for you.',
     'A coach you buy from or apply to sees your name, photo and what you wrote to them. Buying a one-off program does not let the coach see your results. Reviews are public and show your name.',
     'Posts are seen by the people you choose for each post. If your account is private, only followers you accept see your posts. Sharing a session in a post shows its results, but not your note to your coach.',
     'Photos and videos in posts and messages are stored at long web addresses. Anyone who is given that address can open the file.',
-    'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents or training notes.',
+    'The people who run the app can see your account details, such as your name, email address and when you last signed in, and anything that has been reported. The admin screens do not show them your messages, training results, check-ins, questionnaire answers, documents, training notes or coach notebooks.',
     'We do not sell your information or show you ads.',
   ] },
   { heading: 'Services we use', text: [
     'Supabase stores the data and files, Vercel hosts the website, and Stripe takes payments. We never see or keep full card numbers.',
     'Our database and files are kept in the United States. If you live in another country, such as Australia, your information is sent to and stored in the United States.',
-    'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers, documents and training notes are not sent.',
+    'When a coach uses an AI planning or import tool, the program content they give it is sent to Anthropic to produce the result. Your check-ins, questionnaire answers, documents, training notes and notebooks are not sent.',
   ] },
   { heading: 'On your device', text: [
     'We keep you signed in and save a session in progress on your phone, so a lost signal does not lose your results. We do not use advertising cookies.',
