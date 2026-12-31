@@ -129,6 +129,7 @@ Notes:
 - **Club / brand accounts + marketplace**
 - **Phase 2 program engine migration** (held until beta feedback)
 - **AI Assist + Plan Analytics** (parked — refine and return)
+- **Training history timeline** (possible future feature, on hold): a view of an athlete's training history over time. Raised by Henry on 2026-12-31, who asked to note it and not build it yet.
 
 ## Decisions
 - ✅ Order (2026-12-30): coach and athlete use → social → storefront → testing → leaderboards → virtual coaching → multi-sport → key metric
