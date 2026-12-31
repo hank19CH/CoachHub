@@ -4,8 +4,8 @@
  */
 export const legal = {
   appName: 'CoachHub',
-  /** Legal name of the person or company running the service */
-  operator: '',
+  /** Legal name of the company running the service. May change once the final company is set up: change it here only. */
+  operator: 'Bright Onyx Holdings LLC',
   /** Where people send privacy questions and requests */
   contactEmail: '',
   updated: '31 December 2026',

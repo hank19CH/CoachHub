@@ -49,7 +49,7 @@ const ago = (at: string) => formatDistanceToNow(new Date(at), { addSuffix: true 
     </section>
 
     <section v-if="locked.length" aria-labelledby="locked-h" class="bg-white rounded-2xl border border-gray-200 p-5">
-      <h2 id="locked-h" class="text-lg text-gray-900">Locked because of where they live</h2>
+      <h2 id="locked-h" class="text-lg text-gray-900">Locked because of their age or where they live</h2>
       <p class="text-sm text-gray-600 mb-2">Their information is still stored. The terms let you delete it after 30 days.</p>
       <ul class="divide-y divide-gray-100">
         <li v-for="p in locked" :key="p.id" class="flex justify-between gap-3 py-2 text-sm">
