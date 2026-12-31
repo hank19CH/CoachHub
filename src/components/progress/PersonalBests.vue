@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Every personal best, newest first. Private to the athlete and their coaches. */
+/** Every personal best, newest first. A coach gets the ones from their own sessions, or all once shared. */
 import { computed, onMounted, ref } from 'vue'
 import { fetchPersonalBests, type PersonalBest } from '@/services/progress'
 import { formatPbValue } from '@/utils/setResults'
@@ -38,7 +38,7 @@ const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'num
     </ul>
     <button v-if="bests.length > FEW" class="btn-secondary w-full mt-3" @click="all = !all">{{ all ? 'Show fewer' : `Show all ${bests.length}` }}</button>
     <p v-if="own && bests.length" class="mt-2 text-sm text-gray-600">
-      Private to you and your coach. <router-link to="/profile" class="font-medium text-summit-700">Choose which to show on your profile</router-link>
+      Private to you, the coach whose session it came from, and coaches you share your bests with. <router-link to="/profile" class="font-medium text-summit-700">Choose which to show on your profile</router-link>
     </p>
   </section>
 </template>

@@ -29,7 +29,7 @@ const tiles = computed(() => {
   return [
     { label: 'Athletes', value: o.athletes.length },
     { label: 'Sessions done today', value: `${o.today.done} of ${o.today.planned}` },
-    { label: 'Checked in today', value: `${o.checkedIn} of ${o.athletes.length}` },
+    { label: 'Checked in today, of those who share', value: `${o.checkedIn} of ${o.sharingCheckIns}` },
     { label: 'Waiting for feedback', value: o.athletes.reduce((n, a) => n + a.signals.waiting, 0) },
   ]
 })
@@ -54,7 +54,7 @@ const store = computed(() => {
 
     <div v-if="!overview.athletes.length" class="card p-6 text-center">
       <p class="font-medium text-gray-900">No athletes yet</p>
-      <p class="text-sm text-gray-600 mt-1 mb-4">Invite one and their training, check-ins and results show up here.</p>
+      <p class="text-sm text-gray-600 mt-1 mb-4">Invite one and the sessions you set them show up here.</p>
       <router-link to="/coach/athletes" class="btn-primary">Invite an athlete</router-link>
     </div>
     <template v-else>

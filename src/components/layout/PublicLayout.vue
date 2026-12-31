@@ -22,6 +22,7 @@ const comeBack = () => rememberReturnTo(route.path)
     <footer class="py-6 text-center text-sm text-gray-600 space-x-4">
       <router-link to="/terms" class="hover:underline">Terms</router-link>
       <router-link to="/privacy" class="hover:underline">Privacy</router-link>
+      <router-link to="/privacy/health" class="hover:underline">Health information</router-link>
     </footer>
   </div>
 </template>

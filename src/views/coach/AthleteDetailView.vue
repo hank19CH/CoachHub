@@ -9,6 +9,7 @@ import { reportError } from '@/utils/errorReporting'
 import WorkoutCompletionCard from '@/components/coach/WorkoutCompletionCard.vue'
 import TrainingTrends from '@/components/progress/TrainingTrends.vue'
 import PersonalBests from '@/components/progress/PersonalBests.vue'
+import SharedWithCoach from '@/components/coach/SharedWithCoach.vue'
 import CheckInHistory from '@/components/progress/CheckInHistory.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
@@ -118,7 +119,7 @@ const about = computed(() => [overview.value?.sport, ...(overview.value?.events 
         </div>
       </div>
 
-      <!-- What the athlete told us at sign-up -->
+      <!-- What the athlete told us at sign-up, once they share it -->
       <dl v-if="about || overview?.goals.length" class="mt-6 card p-4 space-y-2 text-sm">
         <div v-if="about"><dt class="font-semibold text-gray-900">Sport</dt><dd class="text-gray-700">{{ about }}</dd></div>
         <div v-if="overview?.goals.length"><dt class="font-semibold text-gray-900">Goals</dt><dd class="text-gray-700">{{ overview.goals.join(', ') }}</dd></div>
@@ -150,9 +151,10 @@ const about = computed(() => [overview.value?.sport, ...(overview.value?.events 
       </div>
 
       <TrainingTrends :athlete-id="athleteId" class="mt-8" />
-      <!-- Logged here or entered by the athlete at sign-up -->
+      <!-- Bests from this coach's sessions; all of them, and check-ins, once shared -->
       <PersonalBests :athlete-id="athleteId" class="mt-8" />
       <CheckInHistory :athlete-id="athleteId" class="mt-8" />
+      <SharedWithCoach :athlete-id="athleteId" :name="athlete?.display_name || 'The athlete'" class="mt-8" />
 
       <!-- Workout History -->
       <div class="mt-8">

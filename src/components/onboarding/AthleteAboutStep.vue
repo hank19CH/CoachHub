@@ -58,7 +58,7 @@ const chip = (on: boolean) => ['min-h-[40px] px-3.5 rounded-full text-sm border 
   <form class="flex flex-col gap-5" @submit.prevent="save">
     <div class="flex flex-col gap-1.5">
       <h1 class="font-display text-2xl font-bold text-gray-900">About you</h1>
-      <p class="text-sm text-gray-600">Your coach sees this to tailor your plan.</p>
+      <p class="text-sm text-gray-600">Your name and sport show on your profile. Your events and goals are private, and you can share them with a coach in Settings.</p>
     </div>
     <label class="flex flex-col gap-1.5 text-sm font-semibold text-gray-700">
       Your name
